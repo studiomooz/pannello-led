@@ -2,7 +2,7 @@
 
 Web app in italiano per il pannello B.K. Light **ACT1033** (Action, 64×16 LED). Parla direttamente con il pannello via Bluetooth: nessun account. Solo il meteo usa Internet (Open-Meteo).
 
-Scritte scorrevoli, disegni animati, foto e GIF, animazioni pronte, orologio digitale o con lancette, timer, cronometro con i giri, meteo, sei giochi (Snake, Tetris, Pong, Breakout, Space Invaders, Dino), equalizzatore dal microfono, contenuti salvati, luminosità e accensione.
+Scritte scorrevoli, disegni animati, foto e GIF, animazioni pronte, orologio digitale o con lancette, timer, cronometro con i giri, meteo, conto alla rovescia per un viaggio, sei giochi (Snake, Tetris, Pong, Breakout, Space Invaders, Dino), equalizzatore dal microfono, contenuti salvati, luminosità e accensione.
 
 - **Android, Mac, Windows:** Chrome o Edge.
 - **iPhone e iPad:** serve l'app Bluefy, perché Safari non supporta il Web Bluetooth.

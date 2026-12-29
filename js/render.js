@@ -11,6 +11,8 @@ export function hsv(h, s = 1, v = 1) {
 }
 export const mix = (a, b, t) => [16, 8, 0].reduce((o, s) => o | (Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s), 0);
 export const blank = (c = 0) => new Uint32Array(W * H).fill(c);
+/** Fotogramma disegnato da una funzione che riceve put(x, y, colore); fuori dal pannello non disegna. */
+export function canvasFrame(draw) { const f = blank(); draw((x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) f[y * W + x] = c; }); return f; }
 
 const FACES = {
   grassetto: (s) => `800 ${s}px "Arial", "Helvetica Neue", sans-serif`,

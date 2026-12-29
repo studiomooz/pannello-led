@@ -1,4 +1,4 @@
-// Quadranti disegnati dalla pagina: figura dello stile, ora e icona del calendario con mese e giorno.
+// Quadranti disegnati dalla pagina: figura dello stile, ora e un riquadro a destra (calendario, meteo, viaggio).
 // Gli stili 1-8 richiamano quelli interni del pannello (figure ridisegnate, semplificate).
 import { digits } from "./games.js";
 import { tiny, tinyWidth } from "./font.js";
@@ -19,7 +19,7 @@ export function calendar(put, d, x, y = 0) {
 
 // Cifre alte a segmenti: w, h dimensioni, s spessore in orizzontale.
 const SEG = { 0: "abcdef", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg" };
-function tall(put, text, x, y, w, h, s, c) {
+export function tall(put, text, x, y, w, h, s, c) {
   const mid = Math.floor(h / 2), t = Math.min(2, s);
   for (const ch of text) {
     if (ch === ":") { const q = Math.floor(h / 4); box(put, x, y + q, s, s, c); box(put, x, y + h - q - s, s, s, c); x += s + s; continue; }
@@ -51,15 +51,15 @@ const ART = {
 
 export const STYLES = [["Semplice", 0xffa000], ["Omino", 0x00ff60], ["Clessidra", 0xe89000], ["Rana", 0x00ffc0], ["Sveglia", 0xff2040], ["Dinosauro", 0x10d010], ["Amici", 0x00a0ff], ["Cornice", 0x2868ff], ["Quadrante", 0xffffff]];
 
-/** style 0-8. Con il calendario l'ora si stringe per lasciargli posto. */
-export function drawClock(put, d, { style = 0, h24 = true, cal = true } = {}) {
+/** style 0-8. side(put) disegna il riquadro a destra, da x = 47: se c'è, l'ora si stringe. */
+export function drawClock(put, d, { style = 0, h24 = true, side = null } = {}) {
   const text = two(h24 ? d.getHours() : d.getHours() % 12 || 12) + ":" + two(d.getMinutes()), c = STYLES[style][1];
-  const right = cal ? 46 : 64;
+  const right = side ? 46 : 64;
   if (style === 7) {
     const edge = (x, y) => put(x, y, (x + y) % 2 ? hsv(((x + y) >> 2) / 12) : 0);
     for (let x = 0; x < right; x++) for (const y of [0, 1, 14, 15]) edge(x, y);
     for (let y = 2; y < 14; y++) for (const x of [0, 1, right - 2, right - 1]) edge(x, y);
-    const w = cal ? 6 : 8, s = cal ? 1 : 2;
+    const w = side ? 6 : 8, s = side ? 1 : 2;
     tall(put, text, Math.floor((right - tallWidth(w, s)) / 2), 3, w, 10, s, c);
   } else {
     let from = 0;
@@ -77,5 +77,5 @@ export function drawClock(put, d, { style = 0, h24 = true, cal = true } = {}) {
     const [w, s] = right - from >= 44 ? [8, 2] : [5, 1];
     tall(put, text, from + Math.ceil((right - from - tallWidth(w, s) + s) / 2), 2, w, 12, s, c);
   }
-  if (cal) calendar(put, d, 47);
+  side?.(put);
 }

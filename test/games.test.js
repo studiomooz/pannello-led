@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GAMES } from "../js/games.js";
 import { weatherAnimation, kind } from "../js/weather.js";
+import { daysTo, tripText } from "../js/trip.js";
 import { encodeGif } from "../js/codec.js";
 
 test("ogni gioco regge migliaia di mosse a caso e finisce", () => {
@@ -55,4 +56,14 @@ test("meteo", () => {
     const a = weatherAnimation({ temp, code, night: true, today: day, tomorrow: day }, true);
     assert.ok(encodeGif(a.frames, a.delays, 64, 16).length < 26000);
   }
+});
+
+test("viaggio: giorni contati giusti anche col cambio dell'ora", () => {
+  const now = new Date(2027, 2, 20, 23, 59);
+  assert.equal(daysTo("2027-03-21", now), 1);
+  assert.equal(daysTo("2027-04-20", now), 31);
+  assert.equal(daysTo("2027-03-20", now), 0);
+  assert.equal(daysTo("2027-03-19", now), -1);
+  assert.equal(daysTo("", now), null);
+  assert.deepEqual([null, 0, 1, 2].map(tripText), ["Scegli la data di partenza", "Si parte oggi!", "Manca 1 giorno", "Mancano 2 giorni"]);
 });

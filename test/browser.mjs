@@ -89,7 +89,7 @@ await page.evaluate(() => { window.fake.drop = 1; });
 await page.click("#again"); await send(); assert.ok(await page.evaluate(() => window.fake.viaResponse > 0));
 await tab("orologio"); await page.waitForTimeout(3200); await shot("orologio");
 let o0 = (await files()).length; await page.click("#send"); await page.waitForTimeout(700); assert.equal(await page.textContent("#send"), "Ferma"); assert.ok((await files()).length > o0, "calendario");
-await page.check("[name=style][value='3']", { force: true }); await page.uncheck("[name=date]"); await page.waitForTimeout(100); await shot("orologio-interno");
+await page.check("[name=style][value='3']", { force: true }); await page.check("[name=side][value=niente]", { force: true }); await page.waitForTimeout(100); await shot("orologio-interno");
 assert.equal(await page.textContent("#send"), "Mostra l'orologio"); await page.click("#send"); await idle();
 assert.deepEqual(await page.evaluate(() => window.fake.cmds.at(-1).slice(0, 7)), [11, 0, 6, 1, 3, 1, 0]);
 const last = () => page.evaluate(() => window.fake.files.length);
@@ -107,6 +107,14 @@ await page.click("#send"); await page.waitForTimeout(200); let c0 = await last()
 assert.ok((await last()) - n > 8); assert.equal(await page.locator("#laps li").count(), 3);
 await tab("meteo"); await page.click("#locate"); await page.waitForFunction(() => document.getElementById("wtext").textContent.includes("La tua posizione: -3°, neve"));
 await page.waitForTimeout(100); await shot("meteo"); assert.equal((await send()).type, 3);
+await tab("orologio"); await page.check("[name=ora][value=orologio]", { force: true }); await page.check("[name=style][value='0']", { force: true }); await page.evaluate(() => scrollTo(0, 0)); await page.check("[name=side][value=meteo]", { force: true });
+assert.match(await page.textContent("#sideneed"), /neve, -3°/); await page.waitForTimeout(100); await shot("orologio-meteo");
+await tab("viaggio"); await page.click("#send"); assert.match(await page.textContent("#toast"), /data di partenza/);
+await page.fill("#tripf [name=date]", await page.evaluate(() => { const d = new Date(Date.now() + 45 * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }));
+assert.equal(await page.textContent("#triptext"), "Mancano 45 giorni"); await page.waitForTimeout(300); await shot("viaggio"); assert.equal((await send()).type, 3);
+await tab("orologio"); await page.check("[name=side][value=viaggio]", { force: true }); await page.waitForTimeout(100); await shot("orologio-viaggio");
+{ const a = (await files()).length; await page.click("#send"); await page.waitForTimeout(1500); assert.ok((await files()).length > a); await page.click("#send"); }
+await tab("meteo");
 await page.fill("[name=city]", "Bergamo"); await page.click("#cityf button"); await page.waitForFunction(() => document.getElementById("wtext").textContent.includes("Bergamo")); await page.uncheck("#wpages");
 await tab("giochi");
 for (const g of ["snake", "tetris", "pong", "breakout", "invasori", "dino"]) {

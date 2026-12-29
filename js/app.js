@@ -1,13 +1,14 @@
 import * as P from "./protocol.js";
 import { Panel, supported } from "./ble.js";
 import { encodeGif, encodePng, decodeGif, uniqueTail } from "./codec.js";
-import { textAnimation, imageFrame, hexToInt, intToHex, blank, rgb } from "./render.js";
+import { textAnimation, imageFrame, hexToInt, intToHex, blank, canvasFrame, rgb } from "./render.js";
 import { ANIMATIONS } from "./animations.js";
 import { GAMES, digits } from "./games.js";
 import { tiny, tinyWidth } from "./font.js";
-import { drawClock, STYLES } from "./clock.js";
+import { drawClock, calendar, STYLES } from "./clock.js";
+import { tripAnimation, tripSide, tripText, daysTo } from "./trip.js";
 import { drawDial } from "./dial.js";
-import { here, findCity, forecast, describe, weatherAnimation } from "./weather.js";
+import { here, findCity, forecast, describe, kind, icon, heat, weatherAnimation } from "./weather.js";
 
 const { W, H } = P;
 const $ = (id) => document.getElementById(id);
@@ -141,7 +142,6 @@ async function goLive() {
 let lock = null;
 const awake = async (on) => { try { if (on) lock ??= await navigator.wakeLock?.request("screen"); else { await lock?.release(); lock = null; } } catch { lock = null; } };
 document.addEventListener("visibilitychange", () => { if (document.hidden) lock = null; else if (watch.running || game || dial) awake(true); });
-function canvasFrame(draw) { const f = blank(); draw((x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) f[y * W + x] = c; }); return f; }
 
 // ---------------------------------------------------------------- invio
 const gifOf = (c) => encodeGif(c.frames, c.delays, W, H);
@@ -166,6 +166,8 @@ $("send").onclick = () => {
   if (tab === "orologio" && !isWatch() && !native()) return dial ? stopDial() : startDial();
   if (tab === "orologio" && isWatch()) return watch.running ? pauseWatch() : startWatch();
   if (tab === "orologio") return exclusive(sendClock, "Orologio impostato");
+  if (!shown.title && tab === "viaggio") return toast("Prima scegli la data di partenza", true);
+  if (tab === "viaggio") tripSent = today();
   exclusive(() => sendContent(shown), "Sul pannello");
 };
 
@@ -367,11 +369,28 @@ $("again").onclick = () => { made[anim] = ANIMATIONS[anim](); thumb($("anims").q
 function oraMode() { return document.querySelector("[name=ora]:checked").value; }
 const isWatch = () => ["timer", "cronometro"].includes(oraMode());
 $("styles").innerHTML = STYLES.map(([name], n) => `<label><input type="radio" name="style" value="${n}" ${n ? "" : "checked"}><span><canvas></canvas>${name}</span></label>`).join("");
-fill($("cf"), { style: read("orologio", { style: "0" }).style });
-for (const k of ["h24", "date"]) $("cf").elements[k].checked = read("orologio", {})[k] ?? true;
-const clockOptions = () => { const v = values($("cf")); return { style: +v.style, h24: !!v.h24, cal: !!v.date }; };
-/** Il pannello conosce da solo gli stili 1-8, ma non sa mettere il calendario: in quel caso disegna la pagina. */
-const native = () => { const o = clockOptions(); return oraMode() === "orologio" && o.style > 0 && !o.cal; };
+{
+  const old = read("orologio", {});
+  fill($("cf"), { style: old.style || "0", side: old.side || (old.date === false ? "niente" : "calendario") });
+  $("cf").elements.h24.checked = old.h24 ?? true;
+}
+const sideKind = () => values($("cf")).side;
+/** Che cosa disegnare a destra dell'ora. Finché mancano i dati, l'orologio resta senza riquadro. */
+function clockSide() {
+  const kindOf = sideKind(), now = new Date(), s = now.getSeconds();
+  if (kindOf === "calendario") return (put) => calendar(put, now, 47);
+  if (kindOf === "meteo" && weather) return (put) => {
+    if (s % 10 < 6) return icon((x, y, c) => put(x + 48, y, c), kind(weather.code), weather.night, s);
+    const t = weather.temp + "°", w = [...t].reduce((n, c) => n + (c === "°" || c === "-" ? 5 : 6), -1); // si alterna con la temperatura
+    digits(put, t, 47 + Math.max(0, Math.floor((17 - w) / 2)), 4, heat(weather.temp));
+  };
+  const days = daysTo(values($("tripf")).date);
+  if (kindOf === "viaggio" && days >= 0 && days !== null) return (put) => tripSide(put, days, s % 2);
+  return null;
+}
+const clockOptions = () => { const v = values($("cf")); return { style: +v.style, h24: !!v.h24, side: clockSide() }; };
+/** Il pannello conosce da solo gli stili 1-8, ma senza riquadri accanto: in quel caso disegna la pagina. */
+const native = () => oraMode() === "orologio" && +values($("cf")).style > 0 && sideKind() === "niente";
 builders.orologio = () => {
   const mode = oraMode();
   for (const m of ["orologio", "lancette", "timer", "cronometro"]) $("ora-" + m).hidden = m !== mode;
@@ -383,14 +402,43 @@ builders.orologio = () => {
   document.querySelectorAll("#styles canvas").forEach((c, style) => thumb(c, canvasFrame((put) => drawClock(put, new Date(), { ...o, style }))));
   $("clockhint").textContent = native()
     ? "Questo orologio è dentro il pannello e va avanti anche a pagina chiusa. L'anteprima è indicativa. Se il pannello resta senza corrente, invialo di nuovo per rimettere l'ora."
-    : "Questo orologio lo disegna la pagina: lasciala aperta e vicina al pannello. Se vuoi che vada avanti da solo, scegli uno stile con la figura e togli la data.";
+    : "Questo orologio lo disegna la pagina: lasciala aperta e vicina al pannello. Se vuoi che vada avanti da solo, scegli uno stile con la figura e Niente accanto all'ora.";
+  sideNeeds();
   showDial();
 };
 $("cf").addEventListener("input", () => {
-  store("orologio", { style: String(clockOptions().style), h24: clockOptions().h24, date: clockOptions().cal });
+  const v = values($("cf"));
+  store("orologio", { style: v.style, h24: !!v.h24, side: v.side });
   if (native()) stopDial();
   builders.orologio();
 });
+/** Se per il riquadro scelto manca qualcosa, lo dice e offre il pulsante per rimediare. */
+function sideNeeds() {
+  const k = sideKind(), box = $("sideneed"), [p, b] = box.children;
+  box.hidden = true;
+  if (k === "meteo") {
+    box.hidden = false;
+    p.textContent = weather ? `${place.name}: ${describe(weather.code).toLowerCase()}, ${weather.temp}°` : place ? "Carico le previsioni…" : "Serve il luogo per le previsioni.";
+    b.textContent = place ? "Cambia luogo" : "Scegli il luogo";
+    b.onclick = () => open("meteo");
+    freshWeather();
+  } else if (k === "viaggio") {
+    const n = daysTo(values($("tripf")).date);
+    box.hidden = false;
+    p.textContent = tripText(n);
+    b.textContent = n === null || n < 0 ? "Scegli la data" : "Cambia viaggio";
+    b.onclick = () => open("viaggio");
+  }
+}
+/** Previsioni per l'orologio: le rinnova da sole ogni 15 minuti; se falliscono riprova dopo 2. */
+let weatherTry = 0;
+async function freshWeather() {
+  if (!place || Date.now() - weatherAt < 15 * 60000 || Date.now() - weatherTry < 2 * 60000) return;
+  weatherTry = Date.now();
+  try { weather = await forecast(place); weatherAt = Date.now(); weatherTry = 0; }
+  catch (e) { log("meteo: " + e.message); if (!weather) toast(explain(e), true); }
+  if (tab === "orologio" && oraMode() === "orologio") builders.orologio();
+}
 async function sendClock() {
   const o = clockOptions();
   await panel.command(P.hello());
@@ -401,6 +449,7 @@ async function sendClock() {
 let dial = null;
 function showDial() {
   // con la scheda nascosta il browser rallenta: tolgo i secondi, che andrebbero a scatti
+  if (oraMode() === "orologio" && sideKind() === "meteo") freshWeather();
   const f = canvasFrame((put) => oraMode() === "orologio" ? drawClock(put, new Date(), clockOptions()) : drawDial(put, new Date(), { text: $("dialtext").checked, seconds: $("dialsec").checked && !document.hidden }));
   show({ frames: [f], delays: [1000], title: "Orologio" }, native() ? "Anteprima indicativa" : new Date().toTimeString().slice(0, oraMode() === "orologio" ? 5 : 8));
   return f;
@@ -549,6 +598,27 @@ setInterval(async () => {
   // solo se il meteo è ancora la scheda aperta, per non coprire altro che hai mandato al pannello
   if (tab !== "meteo" || !$("wauto").checked || !place || busy || Date.now() - weatherAt < 15 * 60000) return;
   if (await loadWeather()) exclusive(() => sendContent(shown)); else weatherAt = Date.now() - 13 * 60000;
+}, 30000);
+
+// ---------------------------------------------------------------- viaggio
+let tripSent = null; // giorno dell'ultimo invio, per rinnovare il numero dopo mezzanotte
+const today = () => new Date().toDateString();
+fill($("tripf"), read("viaggio", {}));
+builders.viaggio = () => {
+  const t = values($("tripf")), n = daysTo(t.date);
+  store("viaggio", t);
+  $("triptext").textContent = tripText(n);
+  if (n === null || n < 0) return show({ frames: [blank()], delays: [1000], title: "" }, "Scegli la data");
+  const a = tripAnimation(t);
+  if (!a.frames.length) return show({ frames: [blank()], delays: [1000], title: "" }, "Scrivi qualcosa");
+  show({ ...a, title: "Viaggio" }, tripText(n));
+};
+$("tripf").addEventListener("input", () => builders.viaggio());
+setInterval(() => {
+  if (tab !== "viaggio" || !tripSent || tripSent === today() || busy) return;
+  tripSent = today();
+  builders.viaggio();
+  if (shown.title) exclusive(() => sendContent(shown));
 }, 30000);
 
 // ---------------------------------------------------------------- giochi

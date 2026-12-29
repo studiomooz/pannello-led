@@ -38,6 +38,7 @@
   <button role="tab" data-tab="animazioni">Animazioni</button>
   <button role="tab" data-tab="orologio">Orologio</button>
   <button role="tab" data-tab="meteo">Meteo</button>
+  <button role="tab" data-tab="viaggio">Viaggio</button>
   <button role="tab" data-tab="giochi">Giochi</button>
   <button role="tab" data-tab="musica">Musica</button>
   <button role="tab" data-tab="salvati">Salvati</button>
@@ -130,7 +131,13 @@
     <div id="ora-orologio">
       <form id="cf" onsubmit="return false">
         <label class="check"><input type="checkbox" name="h24" checked> 24 ore</label>
-        <label class="check"><input type="checkbox" name="date" checked> Data accanto, con il calendario</label>
+        <fieldset class="seg"><legend>Accanto all'ora</legend>
+          <label><input type="radio" name="side" value="calendario" checked><span>Calendario</span></label>
+          <label><input type="radio" name="side" value="meteo"><span>Meteo</span></label>
+          <label><input type="radio" name="side" value="viaggio"><span>Viaggio</span></label>
+          <label><input type="radio" name="side" value="niente"><span>Niente</span></label>
+        </fieldset>
+        <div class="row" id="sideneed" hidden><p style="margin:0"></p><button type="button"></button></div>
       <p class="hint" id="clockhint"></p>
         <fieldset><legend>Stile</legend><div id="styles" class="grid"></div></fieldset>
       </form>
@@ -166,6 +173,23 @@
     <label class="check"><input type="checkbox" id="wpages" checked> Mostra anche oggi e domani</label>
     <label class="check"><input type="checkbox" id="wauto"> Aggiorna il pannello ogni 15 minuti</label>
     <p class="hint">L'aggiornamento automatico funziona finché questa pagina resta aperta. Per avere le previsioni, la posizione approssimata viene inviata a <a href="https://open-meteo.com/">Open-Meteo</a>.</p>
+  </section>
+
+  <section id="viaggio">
+    <p id="triptext"></p>
+    <form id="tripf" onsubmit="return false">
+      <label>Data di partenza <input type="date" name="date"></label>
+      <label>Scritta che scorre <input name="text" value="Al prossimo viaggio insieme ♥" maxlength="80" autocomplete="off" enterkeyhint="done"></label>
+      <fieldset class="seg"><legend>Figura</legend>
+        <label><input type="radio" name="icon" value="aereo" checked><span>Aereo</span></label>
+        <label><input type="radio" name="icon" value="mare"><span>Mare</span></label>
+        <label><input type="radio" name="icon" value="montagna"><span>Montagna</span></label>
+        <label><input type="radio" name="icon" value="treno"><span>Treno</span></label>
+        <label><input type="radio" name="icon" value="cuore"><span>Cuore</span></label>
+      </fieldset>
+      <label class="color">Colore <input type="color" name="color" value="#ffc000"></label>
+    </form>
+    <p class="hint" style="margin-top:14px">Dopo l'invio continua anche a pagina chiusa, ma il numero dei giorni cambia solo se lasci aperta questa scheda, oppure se lo invii di nuovo. Data e scritta restano su questo dispositivo.</p>
   </section>
 
   <section id="giochi">

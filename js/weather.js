@@ -32,7 +32,7 @@ export async function forecast({ lat, lon }) {
 }
 
 const CLOUD = ["....###.....", "..######....", ".########.#.", "############", "############", ".##########."];
-function icon(put, k, night, t) {
+export function icon(put, k, night, t) {
   const disc = (cx, cy, r, c) => { for (let y = 0; y < H; y++) for (let x = 0; x < 16; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) put(x, y, c); };
   const sky = (cx, cy, r) => {
     if (night) { disc(cx, cy, r + 0.5, 0xf0e8b0); disc(cx + r * 0.7, cy - r * 0.5, r, 0); return; }
@@ -49,7 +49,7 @@ function icon(put, k, night, t) {
   else for (const [x, o] of [[3, 0], [6, 4], [9, 2], [12, 6]]) for (let i = 0; i < 2; i++) put(x, 8 + ((t + o + i) % 8), 0x3090ff);
   if (k === "temporale" && t % 8 < 3) for (const [x, y] of [[8, 7], [7, 8], [6, 9], [7, 9], [8, 9], [7, 10], [6, 11], [5, 12]]) put(x, y, 0xffe020);
 }
-const heat = (t) => (t <= 0 ? 0x70c0ff : t < 12 ? 0x60e0d0 : t < 20 ? 0x90f060 : t < 28 ? 0xffc030 : 0xff6030);
+export const heat = (t) => (t <= 0 ? 0x70c0ff : t < 12 ? 0x60e0d0 : t < 20 ? 0x90f060 : t < 28 ? 0xffc030 : 0xff6030);
 
 /** Animazione: temperatura attuale e, se richieste, le pagine di oggi e domani con massima e minima. */
 export function weatherAnimation(w, pages) {
