@@ -123,6 +123,7 @@
   <section id="orologio">
     <fieldset class="seg"><legend class="sr">Funzione</legend>
       <label><input type="radio" name="ora" value="orologio" checked><span>Orologio</span></label>
+      <label><input type="radio" name="ora" value="lancette"><span>Lancette</span></label>
       <label><input type="radio" name="ora" value="timer"><span>Timer</span></label>
       <label><input type="radio" name="ora" value="cronometro"><span>Cronometro</span></label>
     </fieldset>
@@ -134,11 +135,27 @@
       </form>
       <p class="hint">L'orologio è quello interno del pannello: l'anteprima è solo indicativa. Dopo che il pannello è rimasto senza corrente, invialo di nuovo per rimettere l'ora.</p>
     </div>
+    <div id="ora-lancette">
+      <label class="check"><input type="checkbox" id="dialtext" checked> Mostra accanto anche ora e data</label>
+      <label class="check"><input type="checkbox" id="dialsec" checked> Mostra i secondi</label>
+      <p class="hint">Le lancette le disegna questa pagina: lasciala aperta e vicina al pannello. Se la chiudi, il pannello resta fermo sull'ultima ora.</p>
+    </div>
     <div id="ora-timer">
       <div class="row"><label>Minuti <input type="number" id="tmin" min="0" max="99" value="5" inputmode="numeric"></label><label>Secondi <input type="number" id="tsec" min="0" max="59" value="0" inputmode="numeric"></label></div>
       <div class="row" id="presets"></div>
     </div>
-    <div id="ora-cronometro"><button id="lap">Giro</button><ol id="laps"></ol></div>
+    <div id="ora-cronometro">
+      <button id="lap">Segna giro</button>
+      <ol id="laps"></ol>
+      <label class="check"><input type="checkbox" id="lapshow" checked> Mostra i primi 3 giri sul pannello</label>
+      <p>Colori</p>
+      <form id="lapcolors" class="row" onsubmit="return false">
+        <label class="color">Tempo <input type="color" name="time" value="#40e080"></label>
+        <label class="color">Giro 1 <input type="color" name="lap1" value="#ffc000"></label>
+        <label class="color">Giro 2 <input type="color" name="lap2" value="#40a8ff"></label>
+        <label class="color">Giro 3 <input type="color" name="lap3" value="#ff50a0"></label>
+      </form>
+    </div>
     <div id="watch"><button id="reset">Azzera</button><p class="hint" style="margin-top:14px">Lascia questa pagina aperta: è lei a mandare il tempo al pannello.</p></div>
   </section>
 

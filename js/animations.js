@@ -11,6 +11,8 @@ const each = (fn) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) f
 const HEART = [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."];
 const heart = (set, cx, cy, k, c) => HEART.forEach((r, y) => [...r].forEach((v, x) => { if (v === "#") for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) set(cx + (x - 3.5) * k + a, cy + (y - 3) * k + b, c); }));
 
+const SIGNS = ["###/..#/.#./#..", "#.#/###/..#/.#.", ".#./###/.#./#..", "###/#.#/..#/##.", "##./..#/##./..#", ".#./#.#/#.#/.#.", "#../##./#.#/#..", "###/.#./.#./###", "..#/###/#.#/..#", "#.#/#.#/..#/##.", "###/..#/###/#..", ".##/#../###/.#."].map((g) => g.split("/"));
+
 export const ANIMATIONS = {
   Arcobaleno: () => make(16, 100, (set, t) => each((x, y) => set(x, y, hsv(((x + y) >> 2) / 16 - t / 16)))),
   Fuoco: () => {
@@ -19,6 +21,20 @@ export const ANIMATIONS = {
     const step = () => { for (let y = 1; y <= H; y++) for (let x = 0; x < W; x++) heat[(y - 1) * W + ((x + rnd(3) + W - 1) % W)] = Math.max(0, heat[y * W + x] - (rnd(10) < 7 ? 1 : 0)); };
     for (let i = 0; i < 40; i++) step();
     return make(30, 80, (set) => { step(); each((x, y) => set(x, y, shades[Math.min(11, heat[y * W + x])])); });
+  },
+  Matrix: () => {
+    // 16 colonne di segni 3x4 fissi: la luce scende un punto alla volta e lascia una scia che sfuma
+    const n = 48, shades = [0x001800, 0x003008, 0x005010, 0x007818, 0x00a820, 0x20e040];
+    const cols = Array.from({ length: 16 }, () => ({ at: rnd(n), v: 1 + rnd(2), len: 12 + rnd(12), cells: Array.from({ length: 4 }, () => [rnd(SIGNS.length), rnd(SIGNS.length), rnd(n)]) }));
+    return make(n, 70, (set, t) => cols.forEach((c, i) => {
+      const head = (c.at + t * c.v) % n;
+      c.cells.forEach(([a, b, swap], row) => SIGNS[t < swap ? a : b].forEach((line, y) => {
+        const back = head - (row * 4 + row + y);
+        if (back < 0 || back >= c.len) return;
+        const color = back < 4 ? 0xd0ffd8 : shades[Math.min(5, Math.floor((1 - back / c.len) * 7))];
+        [...line].forEach((v, x) => { if (v === "#") set(i * 4 + x, row * 5 + y, color); });
+      }));
+    }));
   },
   Pioggia: () => {
     const n = 32, drops = Array.from({ length: W }, () => ({ at: rnd(n), v: 1 + rnd(2), len: 4 + rnd(6) }));

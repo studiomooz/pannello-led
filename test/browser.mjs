@@ -50,6 +50,7 @@ await page.addInitScript(() => {
   };
   const write = { writeValueWithoutResponse: async (v) => receive(v), writeValueWithResponse: async (v) => { fake.viaResponse++; receive(v); } };
   const device = new EventTarget();
+  fake.device = device;
   device.name = "LED_BLE_12345678";
   device.gatt = {
     connected: false,
@@ -89,11 +90,18 @@ await page.click("#again"); await send(); assert.ok(await page.evaluate(() => wi
 await tab("orologio"); await shot("orologio"); await page.click("#send"); await idle();
 assert.deepEqual(await page.evaluate(() => window.fake.cmds.at(-1).slice(0, 7)), [11, 0, 6, 1, 1, 1, 1]);
 const last = () => page.evaluate(() => window.fake.files.length);
+await page.check("[name=ora][value=lancette]", { force: true }); await shot("lancette-ferme");
+let d = await last(); await page.click("#send"); await page.waitForTimeout(2600); await shot("lancette"); assert.ok((await last()) - d >= 2, "lancette");
+await page.evaluate(() => window.fake.device.gatt.disconnect()); await page.waitForTimeout(2300); assert.ok(await page.evaluate(() => window.fake.device.gatt.connected), "si ricollega");
+await page.click("#send"); assert.equal(await page.textContent("#send"), "Mostra l'orologio"); await page.waitForTimeout(200);
+d = await last(); await page.waitForTimeout(1300); assert.equal(await last(), d, "lancette ferme");
 await page.check("[name=ora][value=timer]", { force: true }); await page.fill("#tmin", "0"); await page.fill("#tsec", "2"); await shot("timer");
 let n = await last(); await page.click("#send"); await page.waitForTimeout(3200); await shot("timer-fine");
 assert.equal(await page.textContent("#info"), "Tempo scaduto"); assert.equal(await page.textContent("#send"), "Ferma"); assert.ok((await last()) - n >= 4); await page.click("#send");
-await page.check("[name=ora][value=cronometro]", { force: true }); n = await last(); await page.click("#send"); await page.waitForTimeout(1500); await page.click("#lap"); await shot("cronometro"); await page.click("#send");
-assert.ok((await last()) - n > 8); assert.equal(await page.locator("#laps li").count(), 1);
+await page.check("[name=ora][value=cronometro]", { force: true }); n = await last(); await page.click("#send"); await page.waitForTimeout(1500); await page.click("#lap"); await page.waitForTimeout(700); await page.click("#lap"); await page.waitForTimeout(300); await page.click("#lap"); await page.fill("[name=lap2]", "#ff0000"); await page.waitForTimeout(300); await shot("cronometro");
+assert.match(await page.locator("#laps li").nth(1).textContent(), /^00:00\.[789] \(totale 00:02\.\d\)$/);
+await page.click("#send"); await page.waitForTimeout(200); let c0 = await last(); await page.fill("[name=lap3]", "#00ffff"); await page.waitForTimeout(200); assert.ok((await last()) > c0, "colore da fermo");
+assert.ok((await last()) - n > 8); assert.equal(await page.locator("#laps li").count(), 3);
 await tab("meteo"); await page.click("#locate"); await page.waitForFunction(() => document.getElementById("wtext").textContent.includes("La tua posizione: -3°, neve"));
 await page.waitForTimeout(100); await shot("meteo"); assert.equal((await send()).type, 3);
 await page.fill("[name=city]", "Bergamo"); await page.click("#cityf button"); await page.waitForFunction(() => document.getElementById("wtext").textContent.includes("Bergamo")); await page.uncheck("#wpages");

@@ -122,3 +122,14 @@ export function glyph(ch) {
   const up = base === base.toUpperCase() ? 1 : 0; // sulle maiuscole l'accento sta sopra la lettera
   return { w: g.w, px: g.px.concat(MARKS[mark].map(([x, y]) => [x - narrow, y - up])) };
 }
+
+// Cifre minuscole 3x5, per far stare tre tempi sulla stessa riga.
+const TINY = { 0: "###/#.#/#.#/#.#/###", 1: ".#./##./.#./.#./###", 2: "###/..#/###/#../###", 3: "###/..#/.##/..#/###", 4: "#.#/#.#/###/..#/..#", 5: "###/#../###/..#/###", 6: "###/#../###/#.#/###", 7: "###/..#/..#/.#./.#.", 8: "###/#.#/###/#.#/###", 9: "###/#.#/###/..#/###", ":": "./#/./#/.", ".": "././././#" };
+export const tinyWidth = (t) => [...t].reduce((n, c) => n + TINY[c].indexOf("/") + 1, -1);
+export function tiny(put, text, x, y, color) {
+  for (const c of text) {
+    const rows = TINY[c].split("/");
+    rows.forEach((r, j) => [...r].forEach((v, i) => { if (v === "#") put(x + i, y + j, color); }));
+    x += rows[0].length + 1;
+  }
+}

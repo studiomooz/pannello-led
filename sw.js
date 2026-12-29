@@ -1,6 +1,6 @@
 // Prima la rete, così gli aggiornamenti arrivano subito; senza rete usa l'ultima copia.
 const CACHE = "pannello-led";
-const FILES = ["./", "style.css", "manifest.webmanifest", "icon-192.png", ...["app", "ble", "protocol", "codec", "render", "font", "animations", "games", "weather"].map((n) => `js/${n}.js`)];
+const FILES = ["./", "style.css", "manifest.webmanifest", "icon-192.png", ...["app", "ble", "protocol", "codec", "render", "font", "animations", "games", "weather", "dial"].map((n) => `js/${n}.js`)];
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); });
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {

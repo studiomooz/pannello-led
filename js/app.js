@@ -4,6 +4,8 @@ import { encodeGif, encodePng, decodeGif, uniqueTail } from "./codec.js";
 import { textAnimation, imageFrame, hexToInt, intToHex, blank, rgb } from "./render.js";
 import { ANIMATIONS } from "./animations.js";
 import { GAMES, digits } from "./games.js";
+import { tiny, tinyWidth } from "./font.js";
+import { drawDial } from "./dial.js";
 import { here, findCity, forecast, describe, weatherAnimation } from "./weather.js";
 
 const { W, H } = P;
@@ -112,11 +114,11 @@ function label() {
   const mode = oraMode();
   $("send").textContent = tab === "giochi" ? (!game ? "Gioca" : game.g.over ? "Rigioca" : game.paused ? "Riprendi" : "Pausa")
     : tab === "musica" ? (music ? "Ferma" : "Avvia")
-    : tab === "orologio" ? (mode === "orologio" ? "Mostra l'orologio" : watch.rung ? "Ferma" : watch.running ? "Pausa" : watch.passed ? "Riprendi" : "Avvia")
+    : tab === "orologio" ? (mode === "orologio" ? "Mostra l'orologio" : mode === "lancette" ? (dial ? "Ferma" : "Mostra l'orologio") : watch.rung ? "Ferma" : watch.running ? "Pausa" : watch.passed ? "Riprendi" : "Avvia")
     : "Invia al pannello";
 }
 /** Ferma ciò che trasmette di continuo: musica, giochi, timer e cronometro. */
-function stopLive() { stopMusic(); stopGame(); if (watch.running) pauseWatch(); }
+function stopLive() { stopMusic(); stopGame(); stopDial(); if (watch.running) pauseWatch(); }
 
 // ---------------------------------------------------------------- trasmissione continua
 // Manda i fotogrammi al ritmo del pannello: se è occupato resta in attesa solo il più recente.
@@ -138,7 +140,7 @@ async function goLive() {
 }
 let lock = null;
 const awake = async (on) => { try { if (on) lock ??= await navigator.wakeLock?.request("screen"); else { await lock?.release(); lock = null; } } catch { lock = null; } };
-document.addEventListener("visibilitychange", () => { if (document.hidden) lock = null; else if (watch.running || game) awake(true); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) lock = null; else if (watch.running || game || dial) awake(true); });
 function canvasFrame(draw) { const f = blank(); draw((x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) f[y * W + x] = c; }); return f; }
 
 // ---------------------------------------------------------------- invio
@@ -161,7 +163,8 @@ async function exclusive(job, ok) {
 $("send").onclick = () => {
   if (tab === "musica") return music ? stopMusic() : startMusic();
   if (tab === "giochi") return !game || game.g.over ? startGame() : pauseGame();
-  if (tab === "orologio" && oraMode() !== "orologio") return watch.running ? pauseWatch() : startWatch();
+  if (tab === "orologio" && oraMode() === "lancette") return dial ? stopDial() : startDial();
+  if (tab === "orologio" && isWatch()) return watch.running ? pauseWatch() : startWatch();
   if (tab === "orologio") return exclusive(sendClock, "Orologio impostato");
   exclusive(() => sendContent(shown), "Sul pannello");
 };
@@ -362,13 +365,15 @@ $("again").onclick = () => { made[anim] = ANIMATIONS[anim](); thumb($("anims").q
 
 // ---------------------------------------------------------------- orologio
 function oraMode() { return document.querySelector("[name=ora]:checked").value; }
+const isWatch = () => ["timer", "cronometro"].includes(oraMode());
 $("styles").innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<label><input type="radio" name="style" value="${n}" ${n === 1 ? "checked" : ""}><span>${n}</span></label>`).join("");
 builders.orologio = () => {
   const mode = oraMode();
-  for (const m of ["orologio", "timer", "cronometro"]) $("ora-" + m).hidden = m !== mode;
-  $("watch").hidden = mode === "orologio";
+  for (const m of ["orologio", "lancette", "timer", "cronometro"]) $("ora-" + m).hidden = m !== mode;
+  $("watch").hidden = !isWatch();
   label();
-  if (mode !== "orologio") return drawWatch();
+  if (mode === "lancette") return showDial();
+  if (isWatch()) return drawWatch();
   const v = values($("cf")), d = new Date();
   const two = (n) => String(n).padStart(2, "0");
   const time = two(v.h24 ? d.getHours() : d.getHours() % 12 || 12) + ":" + two(d.getMinutes());
@@ -382,17 +387,62 @@ async function sendClock() {
   await panel.command(P.clock(+v.style, !!v.h24, !!v.date));
 }
 
+// Lancette: il pannello non le ha, quindi le disegna la pagina e le manda quando cambiano.
+let dial = null;
+function showDial() {
+  // con la scheda nascosta il browser rallenta: tolgo i secondi, che andrebbero a scatti
+  const f = canvasFrame((put) => drawDial(put, new Date(), { text: $("dialtext").checked, seconds: $("dialsec").checked && !document.hidden }));
+  show({ frames: [f], delays: [1000], title: "Orologio" }, new Date().toTimeString().slice(0, 8));
+  return f;
+}
+async function startDial() {
+  const me = (dial = { key: "", retry: 0 });
+  label();
+  await goLive();
+  if (dial !== me) return;
+  const live = !muted;
+  awake(true);
+  const loop = () => {
+    if (dial !== me) return;
+    const f = showDial();
+    if (live) {
+      muted = false; // un errore passeggero non deve fermare l'orologio
+      if (!panel.connected) { me.key = ""; if (Date.now() > me.retry) { me.retry = Date.now() + 15000; panel.connect().catch((e) => log("orologio: " + e.message)); } }
+      else if (f.join() !== me.key) { me.key = f.join(); stream(f); }
+    }
+    me.timer = setTimeout(loop, 1000 - (Date.now() % 1000) + 5);
+  };
+  loop();
+}
+function stopDial() { if (!dial) return; clearTimeout(dial.timer); dial = null; awake(false); label(); }
+$("dialtext").onchange = $("dialsec").onchange = showDial;
+
 // Timer e cronometro: conta l'orologio del dispositivo, quindi restano giusti anche se la pagina rallenta.
 const watch = { running: false, passed: 0, since: 0, laps: [], timer: 0, rung: false, last: "" };
 const elapsed = () => watch.passed + (watch.running ? Date.now() - watch.since : 0);
 const goal = () => ((+$("tmin").value || 0) * 60 + (+$("tsec").value || 0)) * 1000;
 const clockText = (ms, tenths) => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), two = (n) => String(n).padStart(2, "0"); return (h ? h + ":" + two(Math.floor(s / 60) % 60) : two(Math.floor(s / 60))) + ":" + two(s % 60) + (tenths && !h ? "." + (Math.floor(ms / 100) % 10) : ""); };
+/** Durata di ogni giro: la differenza fra un tocco e il precedente. */
+const lapTimes = () => watch.laps.map((t, i) => t - (watch.laps[i - 1] || 0));
+/** Al massimo 20 LED: m:ss.d, poi mm:ss, poi h:mm. */
+function shortLap(ms) {
+  const s = Math.floor(ms / 1000), m = Math.floor(s / 60), two = (n) => String(n).padStart(2, "0");
+  return m < 10 ? `${m}:${two(s % 60)}.${Math.floor(ms / 100) % 10}` : m < 60 ? `${m}:${two(s % 60)}` : `${Math.floor(m / 60)}:${two(m % 60)}`;
+}
 function watchFrame() {
   const count = oraMode() === "timer", ms = count ? Math.max(0, goal() - elapsed()) : elapsed();
   if (count && watch.rung) { const on = Math.floor(Date.now() / 400) % 2; return { key: "fine" + on, text: "Tempo scaduto", frame: textAnimation({ text: "FINE", font: "grande", effect: "fisso", speed: 3, color: on ? "#ffffff" : "#ff2020", color2: "#000000", paint: "tinta", bg: on ? "#c00000" : "#000000" }).frames[0] }; }
   const text = clockText(count ? Math.ceil(ms / 1000) * 1000 : ms, !count);
+  const tint = values($("lapcolors")), laps = !count && $("lapshow").checked ? lapTimes().slice(0, 3) : [];
   const frame = canvasFrame((put) => {
-    const long = text.length > 5, c = count ? (ms <= 10000 ? 0xff3020 : 0xffb000) : 0x40e080;
+    const long = text.length > 5, c = count ? (ms <= 10000 ? 0xff3020 : 0xffb000) : hexToInt(tint.time);
+    if (laps.length) { // sopra il tempo e il numero del giro in corso, sotto i primi tre giri
+      digits(put, text, 1, 0, c);
+      const turn = "G" + (watch.laps.length + 1);
+      digits(put, turn, W - turn.length * 6 + 1, 0, mixHalf(c));
+      laps.forEach((t, i) => { const s = shortLap(t); tiny(put, s, i * 22 + Math.floor((20 - tinyWidth(s)) / 2), 10, hexToInt(tint["lap" + (i + 1)])); });
+      return;
+    }
     // mm:ss a caratteri doppi; con ore o decimi i caratteri sono semplici
     const width = [...text].reduce((n, ch) => n + (/[0-9]/.test(ch) ? 6 : 3), -1), k = long ? 1 : 2;
     const x0 = Math.floor((W - width * k) / 2), y0 = k === 2 ? 0 : 3;
@@ -400,7 +450,7 @@ function watchFrame() {
     const part = count ? (goal() ? ms / goal() : 0) : (ms % 60000) / 60000;
     for (let x = 0; x < Math.round(part * W); x++) put(x, 15, mixHalf(c));
   });
-  return { key: text, text, frame };
+  return { key: [text, watch.laps.length, laps.length, ...Object.values(tint)].join(), text, frame };
 }
 const mixHalf = (c) => (c >> 1) & 0x7f7f7f;
 function drawWatch() {
@@ -433,7 +483,7 @@ function resetWatch() {
   clearInterval(watch.timer); awake(false);
   Object.assign(watch, { running: false, passed: 0, laps: [], rung: false, last: "" });
   $("laps").replaceChildren();
-  if (tab === "orologio" && oraMode() !== "orologio") { drawWatch(); if (panel.connected && !muted) stream(watchFrame().frame); }
+  if (tab === "orologio" && isWatch()) { drawWatch(); if (panel.connected && !muted) stream(watchFrame().frame); }
   label();
 }
 let sound = null;
@@ -444,11 +494,21 @@ function beep(delay) {
   o.frequency.value = 880; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
   o.connect(g).connect(sound.destination); o.start(t); o.stop(t + 0.3);
 }
-for (const r of document.querySelectorAll("[name=ora]")) r.onchange = () => { resetWatch(); builders.orologio(); };
+for (const r of document.querySelectorAll("[name=ora]")) r.onchange = () => { stopDial(); resetWatch(); builders.orologio(); };
 $("reset").onclick = resetWatch;
 $("tmin").oninput = $("tsec").oninput = () => resetWatch();
 $("presets").append(...[1, 3, 5, 10, 15, 25].map((m) => Object.assign(document.createElement("button"), { textContent: m + " min", onclick: () => { $("tmin").value = m; $("tsec").value = 0; resetWatch(); } })));
-$("lap").onclick = () => { if (!elapsed()) return; watch.laps.push(elapsed()); $("laps").append(Object.assign(document.createElement("li"), { textContent: clockText(elapsed(), true) })); };
+$("lap").onclick = () => {
+  if (!watch.running) return toast("Prima avvia il cronometro", true);
+  watch.laps.push(elapsed());
+  $("laps").append(Object.assign(document.createElement("li"), { textContent: `${clockText(lapTimes().at(-1), true)} (totale ${clockText(watch.laps.at(-1), true)})` }));
+  drawWatch();
+};
+fill($("lapcolors"), read("colorigiri", {}));
+$("lapcolors").oninput = () => { store("colorigiri", values($("lapcolors"))); redrawWatch(); };
+$("lapshow").onchange = () => redrawWatch();
+/** Ridisegna; da fermo aggiorna anche il pannello, se stava già mostrando il cronometro. */
+function redrawWatch() { drawWatch(); if (!watch.running && watch.passed) stream(watchFrame().frame); }
 
 // ---------------------------------------------------------------- meteo
 let weather = null, place = read("luogo", null), weatherAt = 0;
