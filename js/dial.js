@@ -1,7 +1,7 @@
-// Orologio con le lancette: quadrante di 15x15 LED, più ora e data accanto se richieste.
+// Orologio con le lancette: quadrante di 15x15 LED, più ora e calendario accanto se richiesti.
 import { digits } from "./games.js";
+import { calendar } from "./clock.js";
 
-const DAYS = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
 const two = (n) => String(n).padStart(2, "0");
 
 export function drawDial(put, d, { text = true, seconds = true } = {}) {
@@ -14,6 +14,6 @@ export function drawDial(put, d, { text = true, seconds = true } = {}) {
   put(cx, cy, 0xffa000);
   if (seconds) put(...at(d.getSeconds() / 60, 7), 0xff2020); // i secondi corrono sul bordo
   if (!text) return;
-  digits(put, two(d.getHours()) + ":" + two(d.getMinutes()), 27, 0, 0xffa000);
-  digits(put, DAYS[d.getDay()] + " " + d.getDate(), 21, 9, 0x70b0ff);
+  digits(put, two(d.getHours()) + ":" + two(d.getMinutes()), 18, 4, 0xffa000);
+  calendar(put, d, 47);
 }

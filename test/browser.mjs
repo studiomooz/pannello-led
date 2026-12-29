@@ -87,10 +87,13 @@ for (const n of await page.locator("#anims button").all()) { await n.click(); as
 // pacchetti persi: deve ricominciare da solo con le scritture confermate
 await page.evaluate(() => { window.fake.drop = 1; });
 await page.click("#again"); await send(); assert.ok(await page.evaluate(() => window.fake.viaResponse > 0));
-await tab("orologio"); await shot("orologio"); await page.click("#send"); await idle();
-assert.deepEqual(await page.evaluate(() => window.fake.cmds.at(-1).slice(0, 7)), [11, 0, 6, 1, 1, 1, 1]);
+await tab("orologio"); await page.waitForTimeout(3200); await shot("orologio");
+let o0 = (await files()).length; await page.click("#send"); await page.waitForTimeout(700); assert.equal(await page.textContent("#send"), "Ferma"); assert.ok((await files()).length > o0, "calendario");
+await page.check("[name=style][value='3']", { force: true }); await page.uncheck("[name=date]"); await page.waitForTimeout(100); await shot("orologio-interno");
+assert.equal(await page.textContent("#send"), "Mostra l'orologio"); await page.click("#send"); await idle();
+assert.deepEqual(await page.evaluate(() => window.fake.cmds.at(-1).slice(0, 7)), [11, 0, 6, 1, 3, 1, 0]);
 const last = () => page.evaluate(() => window.fake.files.length);
-await page.check("[name=ora][value=lancette]", { force: true }); await shot("lancette-ferme");
+await page.evaluate(() => scrollTo(0, 0)); await page.check("[name=ora][value=lancette]", { force: true }); await shot("lancette-ferme");
 let d = await last(); await page.click("#send"); await page.waitForTimeout(2600); await shot("lancette"); assert.ok((await last()) - d >= 2, "lancette");
 await page.evaluate(() => window.fake.device.gatt.disconnect()); await page.waitForTimeout(2300); assert.ok(await page.evaluate(() => window.fake.device.gatt.connected), "si ricollega");
 await page.click("#send"); assert.equal(await page.textContent("#send"), "Mostra l'orologio"); await page.waitForTimeout(200);

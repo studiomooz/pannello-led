@@ -129,14 +129,14 @@
     </fieldset>
     <div id="ora-orologio">
       <form id="cf" onsubmit="return false">
-        <fieldset class="seg"><legend>Stile</legend><div id="styles"></div></fieldset>
         <label class="check"><input type="checkbox" name="h24" checked> 24 ore</label>
-        <label class="check"><input type="checkbox" name="date" checked> Mostra anche la data</label>
+        <label class="check"><input type="checkbox" name="date" checked> Data accanto, con il calendario</label>
+      <p class="hint" id="clockhint"></p>
+        <fieldset><legend>Stile</legend><div id="styles" class="grid"></div></fieldset>
       </form>
-      <p class="hint">L'orologio è quello interno del pannello: l'anteprima è solo indicativa. Dopo che il pannello è rimasto senza corrente, invialo di nuovo per rimettere l'ora.</p>
     </div>
     <div id="ora-lancette">
-      <label class="check"><input type="checkbox" id="dialtext" checked> Mostra accanto anche ora e data</label>
+      <label class="check"><input type="checkbox" id="dialtext" checked> Mostra accanto anche ora e calendario</label>
       <label class="check"><input type="checkbox" id="dialsec" checked> Mostra i secondi</label>
       <p class="hint">Le lancette le disegna questa pagina: lasciala aperta e vicina al pannello. Se la chiudi, il pannello resta fermo sull'ultima ora.</p>
     </div>

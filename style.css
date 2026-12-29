@@ -1,4 +1,5 @@
 :root { color-scheme: dark; --bg: #14161a; --top: #1e2127; --line: #343842; --text: #eceef2; --soft: #a4aab6; --amber: #ffb224; --bad: #ff8478; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+html { scroll-padding-top: 170px; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0 auto; max-width: 780px; padding: 0 max(16px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: var(--bg); color: var(--text); overflow-wrap: anywhere; }
@@ -54,7 +55,7 @@ input[type=checkbox] { accent-color: var(--amber); width: 20px; height: 20px; fl
 .color input { width: 48px; height: 44px; padding: 3px; background: var(--top); border: 1px solid var(--line); border-radius: 8px; }
 fieldset { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
 legend { padding: 0; margin-bottom: 5px; }
-.seg, #styles { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .seg legend { float: left; width: 100%; }
 .seg label { margin: 0; position: relative; }
 .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -75,6 +76,11 @@ legend { padding: 0; margin-bottom: 5px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
 .grid button { padding: 8px; text-align: left; }
 .grid canvas { width: 100%; margin-bottom: 6px; }
+.grid label { position: relative; margin: 0; }
+.grid input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.grid label > span { display: block; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--top); }
+.grid input:checked + span { border-color: var(--amber); }
+.grid input:focus-visible + span { outline: 2px solid var(--amber); outline-offset: 2px; }
 .drop { position: relative; display: grid; place-items: center; min-height: 88px; border: 1px dashed var(--soft); border-radius: 8px; }
 .drop input { position: absolute; inset: 0; width: 100% !important; height: 100%; margin: 0 !important; opacity: 0; cursor: pointer; }
 .drop:focus-within { outline: 2px solid var(--amber); outline-offset: 2px; }

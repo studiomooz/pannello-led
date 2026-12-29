@@ -5,6 +5,7 @@ import { textAnimation, imageFrame, hexToInt, intToHex, blank, rgb } from "./ren
 import { ANIMATIONS } from "./animations.js";
 import { GAMES, digits } from "./games.js";
 import { tiny, tinyWidth } from "./font.js";
+import { drawClock, STYLES } from "./clock.js";
 import { drawDial } from "./dial.js";
 import { here, findCity, forecast, describe, weatherAnimation } from "./weather.js";
 
@@ -111,10 +112,9 @@ document.querySelector("nav").addEventListener("keydown", (e) => {
 
 /** Testo del pulsante principale, che cambia con la scheda e con ciò che sta girando. */
 function label() {
-  const mode = oraMode();
   $("send").textContent = tab === "giochi" ? (!game ? "Gioca" : game.g.over ? "Rigioca" : game.paused ? "Riprendi" : "Pausa")
     : tab === "musica" ? (music ? "Ferma" : "Avvia")
-    : tab === "orologio" ? (mode === "orologio" ? "Mostra l'orologio" : mode === "lancette" ? (dial ? "Ferma" : "Mostra l'orologio") : watch.rung ? "Ferma" : watch.running ? "Pausa" : watch.passed ? "Riprendi" : "Avvia")
+    : tab === "orologio" ? (!isWatch() ? (dial ? "Ferma" : "Mostra l'orologio") : watch.rung ? "Ferma" : watch.running ? "Pausa" : watch.passed ? "Riprendi" : "Avvia")
     : "Invia al pannello";
 }
 /** Ferma ciò che trasmette di continuo: musica, giochi, timer e cronometro. */
@@ -163,7 +163,7 @@ async function exclusive(job, ok) {
 $("send").onclick = () => {
   if (tab === "musica") return music ? stopMusic() : startMusic();
   if (tab === "giochi") return !game || game.g.over ? startGame() : pauseGame();
-  if (tab === "orologio" && oraMode() === "lancette") return dial ? stopDial() : startDial();
+  if (tab === "orologio" && !isWatch() && !native()) return dial ? stopDial() : startDial();
   if (tab === "orologio" && isWatch()) return watch.running ? pauseWatch() : startWatch();
   if (tab === "orologio") return exclusive(sendClock, "Orologio impostato");
   exclusive(() => sendContent(shown), "Sul pannello");
@@ -366,7 +366,12 @@ $("again").onclick = () => { made[anim] = ANIMATIONS[anim](); thumb($("anims").q
 // ---------------------------------------------------------------- orologio
 function oraMode() { return document.querySelector("[name=ora]:checked").value; }
 const isWatch = () => ["timer", "cronometro"].includes(oraMode());
-$("styles").innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<label><input type="radio" name="style" value="${n}" ${n === 1 ? "checked" : ""}><span>${n}</span></label>`).join("");
+$("styles").innerHTML = STYLES.map(([name], n) => `<label><input type="radio" name="style" value="${n}" ${n ? "" : "checked"}><span><canvas></canvas>${name}</span></label>`).join("");
+fill($("cf"), { style: read("orologio", { style: "0" }).style });
+for (const k of ["h24", "date"]) $("cf").elements[k].checked = read("orologio", {})[k] ?? true;
+const clockOptions = () => { const v = values($("cf")); return { style: +v.style, h24: !!v.h24, cal: !!v.date }; };
+/** Il pannello conosce da solo gli stili 1-8, ma non sa mettere il calendario: in quel caso disegna la pagina. */
+const native = () => { const o = clockOptions(); return oraMode() === "orologio" && o.style > 0 && !o.cal; };
 builders.orologio = () => {
   const mode = oraMode();
   for (const m of ["orologio", "lancette", "timer", "cronometro"]) $("ora-" + m).hidden = m !== mode;
@@ -374,25 +379,30 @@ builders.orologio = () => {
   label();
   if (mode === "lancette") return showDial();
   if (isWatch()) return drawWatch();
-  const v = values($("cf")), d = new Date();
-  const two = (n) => String(n).padStart(2, "0");
-  const time = two(v.h24 ? d.getHours() : d.getHours() % 12 || 12) + ":" + two(d.getMinutes());
-  const a = textAnimation({ text: time, text2: v.date ? `${two(d.getDate())}/${two(d.getMonth() + 1)}` : "", font: "grande", effect: "fisso", speed: 3, color: "#ffb000", color2: "#ffffff", paint: "tinta", bg: "#000000" });
-  show({ ...a, title: "Orologio" }, "Anteprima indicativa");
+  const o = clockOptions();
+  document.querySelectorAll("#styles canvas").forEach((c, style) => thumb(c, canvasFrame((put) => drawClock(put, new Date(), { ...o, style }))));
+  $("clockhint").textContent = native()
+    ? "Questo orologio è dentro il pannello e va avanti anche a pagina chiusa. L'anteprima è indicativa. Se il pannello resta senza corrente, invialo di nuovo per rimettere l'ora."
+    : "Questo orologio lo disegna la pagina: lasciala aperta e vicina al pannello. Se vuoi che vada avanti da solo, scegli uno stile con la figura e togli la data.";
+  showDial();
 };
-$("cf").addEventListener("input", () => builders.orologio());
+$("cf").addEventListener("input", () => {
+  store("orologio", { style: String(clockOptions().style), h24: clockOptions().h24, date: clockOptions().cal });
+  if (native()) stopDial();
+  builders.orologio();
+});
 async function sendClock() {
-  const v = values($("cf"));
+  const o = clockOptions();
   await panel.command(P.hello());
-  await panel.command(P.clock(+v.style, !!v.h24, !!v.date));
+  await panel.command(P.clock(o.style, o.h24, false));
 }
 
-// Lancette: il pannello non le ha, quindi le disegna la pagina e le manda quando cambiano.
+// Lancette e calendario: il pannello non li ha, quindi li disegna la pagina e li manda quando cambiano.
 let dial = null;
 function showDial() {
   // con la scheda nascosta il browser rallenta: tolgo i secondi, che andrebbero a scatti
-  const f = canvasFrame((put) => drawDial(put, new Date(), { text: $("dialtext").checked, seconds: $("dialsec").checked && !document.hidden }));
-  show({ frames: [f], delays: [1000], title: "Orologio" }, new Date().toTimeString().slice(0, 8));
+  const f = canvasFrame((put) => oraMode() === "orologio" ? drawClock(put, new Date(), clockOptions()) : drawDial(put, new Date(), { text: $("dialtext").checked, seconds: $("dialsec").checked && !document.hidden }));
+  show({ frames: [f], delays: [1000], title: "Orologio" }, native() ? "Anteprima indicativa" : new Date().toTimeString().slice(0, oraMode() === "orologio" ? 5 : 8));
   return f;
 }
 async function startDial() {
