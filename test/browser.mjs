@@ -1,0 +1,122 @@
+// Prova completa in Chromium con un pannello simulato che controlla ogni messaggio ricevuto.
+// Uso: node test/browser.mjs [cartella per le schermate]
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const root = new URL("..", import.meta.url).pathname;
+const shots = process.argv[2];
+const types = { html: "text/html", js: "text/javascript", css: "text/css", png: "image/png", webmanifest: "application/json" };
+const server = createServer(async (q, r) => {
+  const f = q.url === "/" ? "index.html" : q.url.slice(1);
+  try { const b = await readFile(root + f); r.setHeader("content-type", types[f.split(".").pop()]); r.end(b); } catch { r.statusCode = 404; r.end(); }
+}).listen(0);
+await new Promise((r) => server.once("listening", r));
+
+const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+page.on("dialog", (d) => d.accept());
+await page.addInitScript(() => {
+  const S = "000000fa-0000-1000-8000-00805f9b34fb";
+  const fake = (window.fake = { cmds: [], files: [], drop: 0, connects: 0, viaResponse: 0 });
+  let buf = [], file = null, silent = false;
+  const notify = new EventTarget();
+  notify.startNotifications = async () => {};
+  const reply = (...d) => setTimeout(() => { notify.value = new DataView(Uint8Array.from(d).buffer); notify.dispatchEvent(new Event("characteristicvaluechanged")); }, 5);
+  const receive = (v) => {
+    const part = new Uint8Array(v.buffer ?? v);
+    if (part.length > 182) throw new Error("pacchetto troppo grande");
+    if (fake.drop > 0 && part.length === 180) { fake.drop--; return; }
+    buf.push(...part);
+    const need = buf[0] | (buf[1] << 8);
+    if (buf.length < need) return;
+    const m = buf.splice(0, need);
+    if ((m[2] === 2 || m[2] === 3) && m[3] === 0) {
+      const u32 = (i) => (m[i] | (m[i + 1] << 8) | (m[i + 2] << 16) | (m[i + 3] << 24)) >>> 0;
+      if (m[4] === 0) file = { type: m[2], total: u32(5), crc: u32(9), slot: m[14], data: [] };
+      file.data.push(...m.slice(15));
+      const done = file.data.length === file.total;
+      if (done) { fake.files.push(file); }
+      reply(5, 0, m[2], 0, done ? 3 : 1);
+    } else {
+      fake.cmds.push(m);
+      if (m[2] === 1 && m[3] === 0x80) reply(11, 0, 1, 0x80, 0x83, 6, 50, 0, 0, 1, 0);
+      else reply(5, 0, m[2], m[3], 1);
+    }
+  };
+  const write = { writeValueWithoutResponse: async (v) => receive(v), writeValueWithResponse: async (v) => { fake.viaResponse++; receive(v); } };
+  const device = new EventTarget();
+  device.name = "LED_BLE_12345678";
+  device.gatt = {
+    connected: false,
+    async connect() { this.connected = true; fake.connects++; buf = []; return { getPrimaryService: async (s) => { if (s !== S) throw new Error("no"); return { getCharacteristic: async (c) => (c.includes("fa02") ? write : notify) }; } }; },
+    disconnect() { this.connected = false; device.dispatchEvent(new Event("gattserverdisconnected")); },
+  };
+  Object.defineProperty(navigator, "bluetooth", { value: { requestDevice: async (o) => { if (!o.optionalServices.includes(S)) throw new Error("servizio"); return device; } } });
+});
+await page.context().grantPermissions(["geolocation"]); await page.context().setGeolocation({ latitude: 45.69812, longitude: 9.6773 });
+await page.route("https://api.open-meteo.com/**", (r) => { assert.ok(r.request().url().includes("latitude=45.7&longitude=9.68")); r.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { current: { temperature_2m: -3.2, weather_code: 73, is_day: 0 }, daily: { weather_code: [73, 2], temperature_2m_max: [4.4, 11], temperature_2m_min: [-5, -10.2] } } }); });
+await page.route("https://geocoding-api.open-meteo.com/**", (r) => r.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { results: [{ latitude: 45.7, longitude: 9.68, name: "Bergamo" }] } }));
+await page.goto(`http://localhost:${server.address().port}/`);
+const shot = async (n) => { if (shots) await page.screenshot({ path: `${shots}/${n}.png` }); };
+const tab = (n) => page.click(`[data-tab=${n}]`);
+const files = () => page.evaluate(async () => { const { crc32 } = await import("/js/protocol.js"); return window.fake.files.map((f) => ({ ...f, ok: crc32(Uint8Array.from(f.data)) === f.crc, data: f.data.length, head: f.data.slice(0, 4) })); });
+const idle = () => page.waitForFunction(() => !document.getElementById("send").disabled, null, { timeout: 30000 });
+const send = async () => { await page.click("#send"); await idle(); const f = await files(); assert.ok(f.at(-1).ok, "CRC"); return f.at(-1); };
+
+await page.fill("[name=text]", "Perché no? È bello 😀"); await page.waitForTimeout(700); await shot("testo");
+let f = await send(); assert.equal(f.type, 3); assert.equal(f.slot, 0); await page.click("#keep");
+await page.check("[name=effect][value=fisso]", { force: true }); await page.fill("[name=text]", "Prova"); await page.fill("[name=text2]", "su due righe"); await page.waitForTimeout(150); await shot("due-righe");
+f = await send(); assert.equal(f.type, 2); await page.click("#keep");
+await tab("disegno");
+const box = await page.locator("#editor").boundingBox();
+await page.mouse.move(box.x + 30, box.y + 20); await page.mouse.down(); await page.mouse.move(box.x + 200, box.y + 60, { steps: 5 }); await page.mouse.up();
+await page.click("#fdup"); await shot("disegno");
+await page.check("#live"); await page.waitForFunction((n) => window.fake.files.length > n, (await files()).length);
+f = await send(); assert.equal(f.type, 3);
+await tab("immagine");
+await page.setInputFiles("#file", { name: "foto.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#06c"/><circle cx="200" cy="150" r="70" fill="#fc0"/></svg>') });
+await page.waitForSelector("#imf:not([hidden])"); await shot("immagine"); assert.equal((await send()).type, 2);
+await tab("animazioni"); await page.waitForTimeout(200); await shot("animazioni");
+for (const n of await page.locator("#anims button").all()) { await n.click(); assert.equal((await send()).type, 3); }
+// pacchetti persi: deve ricominciare da solo con le scritture confermate
+await page.evaluate(() => { window.fake.drop = 1; });
+await page.click("#again"); await send(); assert.ok(await page.evaluate(() => window.fake.viaResponse > 0));
+await tab("orologio"); await shot("orologio"); await page.click("#send"); await idle();
+assert.deepEqual(await page.evaluate(() => window.fake.cmds.at(-1).slice(0, 7)), [11, 0, 6, 1, 1, 1, 1]);
+const last = () => page.evaluate(() => window.fake.files.length);
+await page.check("[name=ora][value=timer]", { force: true }); await page.fill("#tmin", "0"); await page.fill("#tsec", "2"); await shot("timer");
+let n = await last(); await page.click("#send"); await page.waitForTimeout(3200); await shot("timer-fine");
+assert.equal(await page.textContent("#info"), "Tempo scaduto"); assert.equal(await page.textContent("#send"), "Ferma"); assert.ok((await last()) - n >= 4); await page.click("#send");
+await page.check("[name=ora][value=cronometro]", { force: true }); n = await last(); await page.click("#send"); await page.waitForTimeout(1500); await page.click("#lap"); await shot("cronometro"); await page.click("#send");
+assert.ok((await last()) - n > 8); assert.equal(await page.locator("#laps li").count(), 1);
+await tab("meteo"); await page.click("#locate"); await page.waitForFunction(() => document.getElementById("wtext").textContent.includes("La tua posizione: -3°, neve"));
+await page.waitForTimeout(100); await shot("meteo"); assert.equal((await send()).type, 3);
+await page.fill("[name=city]", "Bergamo"); await page.click("#cityf button"); await page.waitForFunction(() => document.getElementById("wtext").textContent.includes("Bergamo")); await page.uncheck("#wpages");
+await tab("giochi");
+for (const g of ["snake", "tetris", "pong", "breakout", "invasori", "dino"]) {
+  await page.check(`[name=game][value=${g}]`, { force: true }); n = await last(); await page.click("#send");
+  for (let i = 0; i < 8; i++) { await page.keyboard.press(["ArrowUp", "Space", "ArrowDown"][i % 3], { delay: 90 }); await page.waitForTimeout(100); }
+  await shot("gioco-" + g); assert.ok((await last()) - n > 5, g);
+}
+await page.dispatchEvent("[data-key=up]", "pointerdown", { pointerId: 1 }).catch(() => {});
+errors.splice(0, errors.length, ...errors.filter((e) => !e.includes("setPointerCapture")));
+assert.ok((await files()).every((x) => x.ok), "CRC di tutti i file");
+await tab("musica"); await page.click("#send"); await page.waitForTimeout(900); await shot("musica");
+assert.ok(await page.evaluate(() => window.fake.cmds.filter((c) => c[2] === 1 && c[3] === 2).length > 3)); await page.click("#send");
+await tab("salvati"); await shot("salvati");
+for (const c of await page.locator("#saved input").all()) await c.check();
+await page.click("#rotate"); await idle();
+assert.deepEqual((await files()).slice(-2).map((x) => x.slot), [1, 2]);
+assert.deepEqual(await page.evaluate(() => window.fake.cmds.at(-1)), [8, 0, 8, 128, 2, 0, 1, 2]);
+await tab("pannello"); await page.click("#off"); await page.waitForTimeout(100); await shot("pannello");
+assert.deepEqual(await page.evaluate(() => window.fake.cmds.at(-1)), [5, 0, 7, 1, 0]);
+for (const w of [320, 390, 1280]) { await page.setViewportSize({ width: w, height: 800 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "scorrimento laterale a " + w); }
+await tab("testo"); await shot("computer");
+assert.deepEqual(errors, []);
+await browser.close(); server.close();
+console.log("Tutto a posto");

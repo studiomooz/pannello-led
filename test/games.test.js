@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { GAMES } from "../js/games.js";
+import { weatherAnimation, kind } from "../js/weather.js";
+import { encodeGif } from "../js/codec.js";
+
+test("ogni gioco regge migliaia di mosse a caso e finisce", () => {
+  const all = ["up", "down", "left", "right", "fire"];
+  for (const [name, G] of Object.entries(GAMES)) {
+    let ended = 0, best = 0;
+    for (let round = 0; round < 40; round++) {
+      const g = new G();
+      for (let i = 0; i < 6000 && !g.over; i++) {
+        const k = { tap: [] };
+        for (const a of all) if (Math.random() < 0.15) { k[a] = true; k.tap.push(a); }
+        g.step(k);
+        g.draw((x, y, c) => assert.ok(Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(c), name));
+      }
+      if (g.over) ended++;
+      best = Math.max(best, g.score);
+    }
+    console.log(name, "finite", ended, "record casuale", best);
+    assert.ok(ended > 0, name + " non finisce mai");
+    assert.ok(best > 0, name + " non dà punti");
+  }
+});
+
+test("dino: ogni ostacolo si può saltare", () => {
+  let best = 0;
+  for (let r = 0; r < 10; r++) {
+    const g = new GAMES.dino();
+    for (let i = 0; i < 4000 && !g.over; i++) {
+      const next = g.rocks.find((q) => q.x + q.w > 5), speed = Math.min(3, 1.5 + g.score * 0.04);
+      const up = !!next && (next.x - 8 < speed * 3.6 || g.y > 0);
+      g.step({ fire: up, tap: [] });
+    }
+    best = Math.max(best, g.score);
+  }
+  console.log("dino automatico", best);
+  assert.ok(best > 30);
+});
+
+test("tetris: una fila piena sparisce", () => {
+  const g = new GAMES.tetris();
+  g.grid[0] = [1, 1, 1, 1, 0, 0, 1, 1]; g.p = [[0, 0], [1, 0], [0, 1], [1, 1]]; g.x = 1; g.y = 4;
+  for (let i = 0; i < 40 && !g.score; i++) g.step({ tap: [] });
+  assert.equal(g.score, 1);
+  assert.deepEqual(g.grid[0].map(Boolean), [false, false, false, false, true, true, false, false]);
+});
+
+test("meteo", () => {
+  assert.deepEqual([0, 2, 3, 45, 61, 75, 80, 86, 95].map(kind), ["sole", "variabile", "nuvole", "nebbia", "pioggia", "neve", "pioggia", "neve", "temporale"]);
+  for (const code of [0, 2, 3, 45, 61, 75, 95]) for (const temp of [-12, 0, 8, 35]) {
+    const day = { code, max: 35, min: -10 };
+    const a = weatherAnimation({ temp, code, night: true, today: day, tomorrow: day }, true);
+    assert.ok(encodeGif(a.frames, a.delays, 64, 16).length < 26000);
+  }
+});

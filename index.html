@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pannello LED</title>
+<meta name="description" content="Scritte, disegni, GIF e orologio sul pannello LED B.K. Light ACT1033, via Bluetooth.">
+<meta name="theme-color" content="#14161a">
+<meta name="apple-mobile-web-app-title" content="Pannello LED">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Pannello LED</h1>
+  <button id="connect" class="link"><i></i><span>Collega</span></button>
+</header>
+
+<div class="stage">
+  <canvas id="preview" role="img" aria-label="Anteprima del pannello"></canvas>
+  <div class="bar">
+    <p id="info" aria-live="polite"></p>
+    <button id="keep" class="quiet">Salva</button>
+    <button id="send" class="main">Invia al pannello</button>
+  </div>
+  <progress id="progress" max="1" value="0" hidden aria-label="Invio in corso"></progress>
+</div>
+
+<div id="nobt" class="notice" hidden></div>
+<p id="toast" role="status" hidden></p>
+
+<nav role="tablist" aria-label="Contenuti">
+  <button role="tab" data-tab="testo">Testo</button>
+  <button role="tab" data-tab="disegno">Disegno</button>
+  <button role="tab" data-tab="immagine">Immagine</button>
+  <button role="tab" data-tab="animazioni">Animazioni</button>
+  <button role="tab" data-tab="orologio">Orologio</button>
+  <button role="tab" data-tab="meteo">Meteo</button>
+  <button role="tab" data-tab="giochi">Giochi</button>
+  <button role="tab" data-tab="musica">Musica</button>
+  <button role="tab" data-tab="salvati">Salvati</button>
+  <button role="tab" data-tab="pannello">Pannello</button>
+</nav>
+
+<main>
+  <section id="testo">
+    <form id="tf" onsubmit="return false">
+      <label>Testo <input name="text" value="Ciao! 👋" maxlength="300" autocomplete="off" enterkeyhint="done"></label>
+      <label>Seconda riga, se serve <input name="text2" maxlength="300" autocomplete="off" enterkeyhint="done"></label>
+      <fieldset class="seg"><legend>Movimento</legend>
+        <label><input type="radio" name="effect" value="scorri" checked><span>Scorri</span></label>
+        <label><input type="radio" name="effect" value="fisso"><span>Fisso</span></label>
+        <label><input type="radio" name="effect" value="rimbalza"><span>Rimbalza</span></label>
+        <label><input type="radio" name="effect" value="lampeggia"><span>Lampeggia</span></label>
+      </fieldset>
+      <label>Velocità <input type="range" name="speed" min="1" max="5" value="3"></label>
+      <label>Carattere
+        <select name="font">
+          <option value="grande">Pixel grande</option>
+          <option value="pixel">Pixel piccolo</option>
+          <option value="grassetto">Grassetto</option>
+          <option value="stretto">Stretto</option>
+          <option value="graziato">Con grazie</option>
+        </select></label>
+      <fieldset class="seg"><legend>Colore</legend>
+        <label><input type="radio" name="paint" value="tinta" checked><span>Tinta unita</span></label>
+        <label><input type="radio" name="paint" value="sfumato"><span>Sfumato</span></label>
+        <label><input type="radio" name="paint" value="arcobaleno"><span>Arcobaleno</span></label>
+      </fieldset>
+      <div class="row">
+        <label class="color">Testo <input type="color" name="color" value="#ffb000"></label>
+        <label class="color" id="c2">Sotto <input type="color" name="color2" value="#ff2060"></label>
+        <label class="color">Sfondo <input type="color" name="bg" value="#000000"></label>
+      </div>
+    </form>
+  </section>
+
+  <section id="disegno">
+    <div class="row tools">
+      <fieldset class="seg"><legend class="sr">Strumento</legend>
+        <label><input type="radio" name="tool" value="penna" checked><span>Penna</span></label>
+        <label><input type="radio" name="tool" value="gomma"><span>Gomma</span></label>
+        <label><input type="radio" name="tool" value="riempi"><span>Riempi</span></label>
+        <label><input type="radio" name="tool" value="preleva"><span>Preleva</span></label>
+      </fieldset>
+      <label class="color">Colore <input type="color" id="ink" value="#ff3050"></label>
+    </div>
+    <div id="swatches" class="swatches"></div>
+    <div id="board"><canvas id="editor" aria-label="Griglia da disegnare, 64 per 16 punti"></canvas></div>
+    <label id="scrollrow">Scorri la griglia <input type="range" id="scroll" min="0" max="1" step="any" value="0"></label>
+    <div class="row">
+      <button id="undo">Annulla</button><button id="wipe">Svuota</button><button id="zoom">Ingrandisci</button>
+      <label class="check"><input type="checkbox" id="live"> In diretta sul pannello</label>
+    </div>
+    <h2>Fotogrammi</h2>
+    <div id="frames" class="frames"></div>
+    <div class="row"><button id="fdup">Duplica</button><button id="fadd">Nuovo vuoto</button><button id="fdel">Elimina</button></div>
+    <label>Durata di ogni fotogramma: <output id="fmsv"></output> <input type="range" id="fms" min="50" max="1000" step="10" value="200"></label>
+  </section>
+
+  <section id="immagine">
+    <label class="drop"><input type="file" id="file" accept="image/*"><span>Scegli una foto o una GIF</span></label>
+    <form id="imf" hidden onsubmit="return false">
+      <fieldset class="seg"><legend>Inquadratura</legend>
+        <label><input type="radio" name="fit" value="riempi" checked><span>Riempi</span></label>
+        <label><input type="radio" name="fit" value="intera"><span>Intera</span></label>
+      </fieldset>
+      <label>Ingrandimento <input type="range" name="zoom" min="1" max="6" step="0.05" value="1"></label>
+      <label>Posizione orizzontale <input type="range" name="x" min="0" max="1" step="0.01" value="0.5"></label>
+      <label>Posizione verticale <input type="range" name="y" min="0" max="1" step="0.01" value="0.5"></label>
+      <label>Luce <input type="range" name="light" min="0.3" max="2" step="0.05" value="1"></label>
+      <label class="color">Sfondo <input type="color" name="bg" value="#000000"></label>
+    </form>
+  </section>
+
+  <section id="animazioni">
+    <div id="anims" class="grid"></div>
+    <button id="again">Rigenera</button>
+  </section>
+
+  <section id="orologio">
+    <fieldset class="seg"><legend class="sr">Funzione</legend>
+      <label><input type="radio" name="ora" value="orologio" checked><span>Orologio</span></label>
+      <label><input type="radio" name="ora" value="timer"><span>Timer</span></label>
+      <label><input type="radio" name="ora" value="cronometro"><span>Cronometro</span></label>
+    </fieldset>
+    <div id="ora-orologio">
+      <form id="cf" onsubmit="return false">
+        <fieldset class="seg"><legend>Stile</legend><div id="styles"></div></fieldset>
+        <label class="check"><input type="checkbox" name="h24" checked> 24 ore</label>
+        <label class="check"><input type="checkbox" name="date" checked> Mostra anche la data</label>
+      </form>
+      <p class="hint">L'orologio è quello interno del pannello: l'anteprima è solo indicativa. Dopo che il pannello è rimasto senza corrente, invialo di nuovo per rimettere l'ora.</p>
+    </div>
+    <div id="ora-timer">
+      <div class="row"><label>Minuti <input type="number" id="tmin" min="0" max="99" value="5" inputmode="numeric"></label><label>Secondi <input type="number" id="tsec" min="0" max="59" value="0" inputmode="numeric"></label></div>
+      <div class="row" id="presets"></div>
+    </div>
+    <div id="ora-cronometro"><button id="lap">Giro</button><ol id="laps"></ol></div>
+    <div id="watch"><button id="reset">Azzera</button><p class="hint" style="margin-top:14px">Lascia questa pagina aperta: è lei a mandare il tempo al pannello.</p></div>
+  </section>
+
+  <section id="meteo">
+    <div class="row"><button id="locate">Usa la mia posizione</button></div>
+    <form id="cityf"><label>Oppure una città <input name="city" autocomplete="address-level2" enterkeyhint="search"></label><button>Cerca</button></form>
+    <p id="wtext" style="margin-top:16px"></p>
+    <label class="check"><input type="checkbox" id="wpages" checked> Mostra anche oggi e domani</label>
+    <label class="check"><input type="checkbox" id="wauto"> Aggiorna il pannello ogni 15 minuti</label>
+    <p class="hint">L'aggiornamento automatico funziona finché questa pagina resta aperta. Per avere le previsioni, la posizione approssimata viene inviata a <a href="https://open-meteo.com/">Open-Meteo</a>.</p>
+  </section>
+
+  <section id="giochi">
+    <fieldset class="seg" id="games"><legend class="sr">Gioco</legend></fieldset>
+    <p id="ghelp" class="hint"></p>
+    <div id="pad">
+      <div class="cross"><button data-key="up" aria-label="Su">▲</button><button data-key="left" aria-label="Sinistra">◀</button><button data-key="right" aria-label="Destra">▶</button><button data-key="down" aria-label="Giù">▼</button></div>
+      <button data-key="fire" class="fire">Azione</button>
+    </div>
+    <p class="hint">Con la tastiera: frecce e barra spaziatrice. Senza pannello puoi giocare qui nell'anteprima.</p>
+  </section>
+
+  <section id="musica">
+    <p>Il pannello segue la musica che sente il microfono di questo dispositivo.</p>
+    <form id="mf" onsubmit="return false">
+      <fieldset class="seg"><legend>Stile</legend>
+        <label><input type="radio" name="mstyle" value="0" checked><span>1</span></label>
+        <label><input type="radio" name="mstyle" value="1"><span>2</span></label>
+        <label><input type="radio" name="mstyle" value="2"><span>3</span></label>
+        <label><input type="radio" name="mstyle" value="3"><span>4</span></label>
+        <label><input type="radio" name="mstyle" value="4"><span>5</span></label>
+      </fieldset>
+      <label>Sensibilità <input type="range" id="gain" min="0.4" max="2.5" step="0.1" value="1.2"></label>
+    </form>
+    <p class="hint">L'audio resta sul dispositivo: al pannello arrivano solo le altezze delle barre.</p>
+  </section>
+
+  <section id="salvati">
+    <p id="empty">Non hai ancora salvato niente. Prepara un contenuto e tocca Salva sotto l'anteprima.</p>
+    <ul id="saved"></ul>
+    <div id="playlist" hidden>
+      <h2>Rotazione automatica <small>sperimentale</small></h2>
+      <p class="hint">Copia i contenuti spuntati, massimo 9, nella memoria del pannello, che li mostra a turno anche con il telefono spento. Sostituisce quelli già in quelle memorie.</p>
+      <button id="rotate">Carica la rotazione</button>
+    </div>
+  </section>
+
+  <section id="pannello">
+    <div class="row"><button id="on">Accendi</button><button id="off">Spegni</button></div>
+    <label>Luminosità: <output id="briv">50</output>% <input type="range" id="bri" min="1" max="100" value="50"></label>
+    <label class="check"><input type="checkbox" id="flip"> Capovolgi l'immagine</label>
+    <div class="row"><button id="bye">Scollega</button><button id="other">Usa un altro pannello</button></div>
+    <p class="hint">Il pannello accetta un solo collegamento per volta. Se non compare nell'elenco, chiudi l'app originale e scollega gli altri dispositivi.</p>
+    <details><summary>Registro del Bluetooth</summary><pre id="log"></pre><button id="copylog">Copia il registro</button></details>
+  </section>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
