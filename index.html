@@ -15,7 +15,7 @@
 <body>
 <header>
   <h1>Pannello LED</h1>
-  <button id="connect" class="link"><i></i><span>Collega</span></button>
+  <div class="links"><button id="connect" class="link"><i></i><span>Collega</span></button><button id="bye" hidden>Scollega</button></div>
 </header>
 
 <div class="stage">
@@ -231,7 +231,7 @@
     <div class="row"><button id="on">Accendi</button><button id="off">Spegni</button></div>
     <label>Luminosità: <output id="briv">50</output>% <input type="range" id="bri" min="1" max="100" value="50"></label>
     <label class="check"><input type="checkbox" id="flip"> Capovolgi l'immagine</label>
-    <div class="row"><button id="bye">Scollega</button><button id="other">Usa un altro pannello</button></div>
+    <div class="row"><button id="other">Usa un altro pannello</button></div>
     <p class="hint">Il pannello accetta un solo collegamento per volta. Se non compare nell'elenco, chiudi l'app originale e scollega gli altri dispositivi.</p>
     <details><summary>Registro del Bluetooth</summary><pre id="log"></pre><button id="copylog">Copia il registro</button></details>
   </section>

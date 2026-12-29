@@ -134,6 +134,11 @@ assert.deepEqual((await files()).slice(-2).map((x) => x.slot), [1, 2]);
 assert.deepEqual(await page.evaluate(() => window.fake.cmds.at(-1)), [8, 0, 8, 128, 2, 0, 1, 2]);
 await tab("pannello"); await page.click("#off"); await page.waitForTimeout(100); await shot("pannello");
 assert.deepEqual(await page.evaluate(() => window.fake.cmds.at(-1)), [5, 0, 7, 1, 0]);
+await page.evaluate(() => scrollTo(0, 0)); assert.ok(await page.isVisible("#bye")); await page.setViewportSize({ width: 320, height: 800 }); await shot("scollega-320"); await page.setViewportSize({ width: 390, height: 844 });
+await tab("orologio"); await page.check("[name=ora][value=lancette]", { force: true }); await page.click("#send"); await page.waitForTimeout(1200); await shot("scollega");
+{ const c = await page.evaluate(() => window.fake.connects); await page.click("#bye"); assert.equal(await page.isVisible("#bye"), false); await page.waitForTimeout(2500); assert.equal(await page.evaluate(() => window.fake.connects), c, "resta scollegato"); }
+await tab("animazioni"); await page.evaluate(() => { window.fake.drop = 1; }); await page.click("#connect"); await page.waitForSelector("#bye:not([hidden])");
+{ const c = await page.evaluate(() => window.fake.connects); await page.click("#send"); await page.waitForTimeout(300); await page.click("#bye"); await idle(); await page.waitForTimeout(1000); assert.equal(await page.evaluate(() => window.fake.connects), c, "invio interrotto senza riprovare"); }
 for (const w of [320, 390, 1280]) { await page.setViewportSize({ width: w, height: 800 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "scorrimento laterale a " + w); }
 await tab("testo"); await shot("computer");
 assert.deepEqual(errors, []);

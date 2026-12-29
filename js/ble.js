@@ -24,6 +24,7 @@ export class Panel extends EventTarget {
   #wake = null;
   #queue = Promise.resolve();
   #connecting = null;
+  #left = false; // scollegato apposta: niente nuovi tentativi
   #safe = false; // true: ogni pacchetto con risposta, più lento ma sicuro
 
   get connected() { return !!(this.#write && this.device?.gatt?.connected); }
@@ -35,6 +36,7 @@ export class Panel extends EventTarget {
   /** La prima volta va chiamata da un clic: il browser mostra l'elenco dei pannelli. */
   connect() {
     if (this.connected) return Promise.resolve();
+    if (!this.#connecting) this.#left = false;
     this.#connecting ??= this.#open().finally(() => { this.#connecting = null; });
     return this.#connecting;
   }
@@ -90,9 +92,15 @@ export class Panel extends EventTarget {
     this.#emit("state");
   }
 
+  /** Scollega per scelta di chi usa la pagina: un invio in corso si ferma e non riprova. */
+  leave() {
+    this.#left = true;
+    this.close();
+  }
+
   /** Dimentica il pannello: al prossimo collegamento si sceglie di nuovo. */
   forget() {
-    this.close();
+    this.leave();
     this.device = null;
   }
 
@@ -146,7 +154,7 @@ export class Panel extends EventTarget {
       try {
         await this.#upload(messages, progress);
       } catch (e) {
-        if (this.#safe || !this.device) throw e;
+        if (this.#safe || this.#left || !this.device) throw e;
         // Un pacchetto perso lascia il pannello a metà: ricomincio da capo in modo sicuro.
         this.#log("invio veloce fallito (" + e.message + "): riprovo in modo sicuro");
         this.#safe = true;

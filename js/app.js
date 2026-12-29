@@ -130,7 +130,7 @@ async function stream(frame) {
   if (streaming) return;
   streaming = true;
   try { while (pending && !muted) { const f = pending; pending = null; await panel.upload(P.fileMessages(await encodePng(f, W, H))); } }
-  catch (e) { log("trasmissione: " + e.message); toast(explain(e), true); muted = true; }
+  catch (e) { log("trasmissione: " + e.message); if (!muted) toast(explain(e), true); muted = true; }
   pending = null; streaming = false;
 }
 /** Prova a collegarsi; senza pannello si continua nella sola anteprima. */
@@ -791,14 +791,23 @@ $("off").onclick = () => { stopLive(); attempt(() => panel.command(P.power(false
 $("bri").oninput = () => { $("briv").textContent = $("bri").value; };
 $("bri").onchange = () => attempt(() => panel.command(P.brightness(+$("bri").value)));
 $("flip").onchange = () => attempt(() => panel.command(P.flip($("flip").checked)));
-$("bye").onclick = () => { stopLive(); panel.close(); };
+$("bye").onclick = () => {
+  // spengo anche gli aggiornamenti automatici, che altrimenti si ricollegherebbero
+  stopLive();
+  muted = true; tripSent = null;
+  $("live").checked = $("wauto").checked = false;
+  panel.leave();
+  toast("Scollegato");
+};
 $("other").onclick = () => { stopLive(); panel.forget(); attempt(() => panel.connect(), "Collegato"); };
 $("copylog").onclick = () => attempt(() => navigator.clipboard.writeText(lines.join("\n")), "Registro copiato");
 $("connect").onclick = () => (panel.connected ? open("pannello") : attempt(() => panel.connect(), "Collegato"));
 panel.addEventListener("state", (e) => {
   const s = panel.connected ? "on" : e.detail === "connecting" ? "wait" : "off";
   $("connect").dataset.state = s;
-  $("connect").lastElementChild.textContent = { on: panel.name, wait: "Mi collego…", off: "Collega" }[s];
+  $("bye").hidden = !panel.connected;
+  $("connect").title = panel.connected ? panel.name : "";
+  $("connect").lastElementChild.textContent = { on: "Collegato", wait: "Mi collego…", off: "Collega" }[s];
   if (panel.connected && panel.model !== null && panel.model !== P.MODEL_64x16) toast("Questo pannello non è un 64×16: i contenuti potrebbero non vedersi bene.", true);
 });
 
