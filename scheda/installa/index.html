@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scheda per i pannelli LED</title><link rel="icon" href="../../icon-192.png">
+<script type="module" src="strumento/install-button.js"></script>
+<style>
+:root { color-scheme: dark; font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { margin: 0 auto; max-width: 640px; padding: 24px 18px 60px; background: #14161a; color: #eceef2; }
+h1 { font-size: 1.5rem; margin: 0 0 8px; } h2 { font-size: 1.1rem; margin: 32px 0 8px; } li { margin-bottom: 8px; } a { color: #ffb224; }
+.soft { color: #a4aab6; font-size: .92rem; } code { background: #1e2127; border: 1px solid #343842; border-radius: 5px; padding: 1px 6px; overflow-wrap: anywhere; }
+button { font: inherit; font-weight: 650; min-height: 48px; padding: 10px 20px; border: 0; border-radius: 8px; background: #ffb224; color: #1b1200; cursor: pointer; }
+.no { border: 1px solid #ffb224; border-radius: 8px; padding: 14px; }
+</style></head><body>
+<h1>Scheda per i pannelli LED</h1>
+<p>Una piccola scheda ESP32 tiene aggiornati i tuoi pannelli da sola, senza telefono acceso.</p>
+<h2>1. Carica il programma</h2>
+<ol><li>Apri questa pagina sul <b>Mac</b> con <b>Chrome</b>.</li><li>Collega la scheda al Mac con un cavo USB che trasmetta anche i dati.</li><li>Premi il pulsante e scegli la porta della scheda, di solito con <b>USB</b> o <b>usbmodem</b> nel nome.</li><li>Scegli <b>Install Pannelli LED</b>, spunta <b>Erase device</b> solo la prima volta, e aspetta la fine.</li></ol>
+<esp-web-install-button manifest="manifest.json"><button slot="activate">Carica sulla scheda</button><p class="no" slot="unsupported">Qui non si può caricare: apri questa pagina sul Mac con Chrome.</p><p class="no" slot="not-allowed">Apri questa pagina dal suo indirizzo https.</p></esp-web-install-button>
+<p class="soft">Se la scheda non compare o non parte: tieni premuto il tasto <b>BOOT</b> sulla scheda mentre inserisci il cavo, poi lascialo e riprova.</p>
+<h2>2. Collegala al Wi-Fi</h2>
+<ol><li>Stacca e riattacca la scheda.</li><li>Sul telefono apri le impostazioni Wi-Fi e scegli <b>Pannello LED</b>. Password: <code>pannelloled</code></li><li>Si apre una pagina. Se non si apre, vai su <code>http://192.168.4.1</code></li><li>Scegli la tua rete di casa e scrivi la password.</li></ol>
+<h2>3. Aggiungi i pannelli</h2>
+<ol><li>Riporta il telefono sul Wi-Fi di casa.</li><li>Apri <code>http://pannello-led.local</code> con Safari o Chrome.</li><li>Accendi i pannelli, chiudi l'app che li usa e premi <b>Cerca pannelli</b>.</li><li>Per averla come icona: <b>Condividi</b>, poi <b>Aggiungi alla schermata Home</b>.</li></ol>
+<h2>Schede adatte</h2>
+<p>ESP32, ESP32-S3 e ESP32-C3 con almeno 4 MB di memoria. La <b>ESP32-S2</b> non va bene: non ha il Bluetooth.</p>
+<p class="soft"><a href="../../">Torna all'app</a></p>
+</body></html>
