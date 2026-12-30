@@ -210,7 +210,7 @@ int daysTo(const std::string& date, const Moment& now) {
 }
 
 void drawTrip(Frame& f, const TripLook& t) {
-  const Art& a = TRIP_ART[t.icon < 0 || t.icon > 4 ? 0 : t.icon];
+  const Art& a = TRIP_ART[t.icon < 0 || t.icon >= (int)(sizeof TRIP_ART / sizeof *TRIP_ART) ? 0 : t.icon];
   art(f, a, 0, (16 - a.n) / 2, tripInk);
   if (t.days <= 0) { line(f, t.days ? "--" : "OGGI!", t.days ? 34 : 25, 4, t.color); return; }
   const std::string s = std::to_string(t.days > 999 ? 999 : t.days);

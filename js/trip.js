@@ -4,13 +4,14 @@ import { tall } from "./clock.js";
 import { digits } from "./games.js";
 import { tiny } from "./font.js";
 
-const INK = { w: 0xffffff, l: 0x90c8ff, b: 0x3080ff, r: 0xff2050, g: 0x20c040, n: 0xa06030, y: 0xffc000, d: 0x607080 };
+const INK = { w: 0xffffff, l: 0x90c8ff, b: 0x3080ff, r: 0xff2050, g: 0x20c040, n: 0xa06030, y: 0xffc000, d: 0x607080, s: 0xf0a040 };
 export const TRIP_ICONS = {
   aereo: ["......ww", "......www", ".......www", "w.......www", "ww......wwww", "wwwwwwwwwwwwww", "lwwbwbwbwbwwbbw", ".wwwwwwwwwwwww", ".......www", "......www", ".....www", ".....ww"],
   mare: ["....gg..gg", "..ggggggggg", ".ggg.gngg.gg", ".g..ggngg..g", "...gg.n.gg", "...g..n..g", "......n....yy", ".....nn...yyyy", ".....n....yyyy", ".....n.....yy", "....nn", "bbbyyyyyybbbbb", "lbbbbbbbbbblbb"],
   montagna: [".......w", "......www", ".....wwwww...w", ".....wdwdw..www", "....ddddddddwdw", "...dddddddddddd", "..ddddddddddddd", ".dddddddddddddd", "ddddddddddddddd", "ggggggggggggggg"],
   treno: ["..rrrrrrrrrr", ".rrrrrrrrrrrr", ".rlllrrllllrr", ".rlllrrlllllr", ".rlllrrlllllrr", ".rrrrrrrrrrrrr", ".wwwwwwwwwwwww", ".rrrrrrrrrryyr", ".rrrrrrrrrrrrr", "..dd..dd..dd", "ddddddddddddddd"],
   cuore: [".rrr...rrr", "rrrrr.rrrrr", "rwwrrrrrrrr", "rwrrrrrrrrr", "rrrrrrrrrrr", ".rrrrrrrrr", "..rrrrrrr", "...rrrrr", "....rrr", ".....r"],
+  deserto: ["...........yy", "..........yyyy", "..........yyyy", "...........yy", "", ".....ss", "...ssssn", "..sssssnn", ".ssssssnnn..ss", "sssssssnnnsssss", "ssssssnnnssssnn", "sssssnnnsssssnn", "ssssnnsssssssnn"],
 };
 const HEART = [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."];
 const heart = (put, x, y, c) => HEART.forEach((r, j) => [...r].forEach((v, i) => { if (v === "#") put(x + i, y + j, c); }));

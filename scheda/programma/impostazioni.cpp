@@ -25,7 +25,7 @@ bool readSettings(const std::string& json, Settings& out) {
   s.lon = d["luogo"]["lon"] | 0.0;
   if (!(s.lat >= -90 && s.lat <= 90 && s.lon >= -180 && s.lon <= 180)) s.place = "";
   s.tripDate = shorten(d["viaggio"]["data"] | "", 10);
-  s.tripIcon = clamp(d["viaggio"]["figura"] | 0, 0, 4);
+  s.tripIcon = clamp(d["viaggio"]["figura"] | 0, 0, 5);
   s.tripColor = color(d["viaggio"]["colore"], s.tripColor);
   for (JsonObject o : d["pannelli"].as<JsonArray>()) {
     if (s.panels.size() == MAX_PANELS) break;

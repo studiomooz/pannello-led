@@ -66,7 +66,7 @@ canvas { display: block; width: 100%; aspect-ratio: 4 / 1; background: #050506; 
   <h2>Meteo</h2><p class="hint" id="place"></p>
   <form id="cf" class="row"><input id="city" placeholder="Città" aria-label="Città"><button>Imposta</button></form>
   <h2>Viaggio</h2>
-  <div class="row"><input type="date" id="tdate" aria-label="Data di partenza"><select id="ticon" aria-label="Figura"><option value="0">Aereo</option><option value="1">Mare</option><option value="2">Montagna</option><option value="3">Treno</option><option value="4">Cuore</option></select><label class="color">Colore <input type="color" id="tripcolor"></label></div>
+  <div class="row"><input type="date" id="tdate" aria-label="Data di partenza"><select id="ticon" aria-label="Figura"><option value="0">Aereo</option><option value="1">Mare</option><option value="2">Montagna</option><option value="3">Treno</option><option value="4">Cuore</option><option value="5">Deserto</option></select><label class="color">Colore <input type="color" id="tripcolor"></label></div>
   <h2>Scheda</h2><p class="hint" id="info"></p><button id="rewifi">Cambia Wi-Fi</button>
 </section>
 <p id="toast" role="status" hidden></p>

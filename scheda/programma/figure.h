@@ -233,6 +233,7 @@ static const Art TRIP_ART[] = {
   {10, {".......w", "......www", ".....wwwww...w", ".....wdwdw..www", "....ddddddddwdw", "...dddddddddddd", "..ddddddddddddd", ".dddddddddddddd", "ddddddddddddddd", "ggggggggggggggg"}},
   {11, {"..rrrrrrrrrr", ".rrrrrrrrrrrr", ".rlllrrllllrr", ".rlllrrlllllr", ".rlllrrlllllrr", ".rrrrrrrrrrrrr", ".wwwwwwwwwwwww", ".rrrrrrrrrryyr", ".rrrrrrrrrrrrr", "..dd..dd..dd", "ddddddddddddddd"}},
   {10, {".rrr...rrr", "rrrrr.rrrrr", "rwwrrrrrrrr", "rwrrrrrrrrr", "rrrrrrrrrrr", ".rrrrrrrrr", "..rrrrrrr", "...rrrrr", "....rrr", ".....r"}},
+  {13, {"...........yy", "..........yyyy", "..........yyyy", "...........yy", "", ".....ss", "...ssssn", "..sssssnn", ".ssssssnnn..ss", "sssssssnnnsssss", "ssssssnnnssssnn", "sssssnnnsssssnn", "ssssnnsssssssnn"}},
 };
 static const Art CLOUD[] = {
   {6, {"....###.....", "..######....", ".########.#.", "############", "############", ".##########."}},
@@ -269,6 +270,7 @@ static uint32_t tripInk(char c) {
     case 'n': return 0xa06030;
     case 'y': return 0xffc000;
     case 'd': return 0x607080;
+    case 's': return 0xf0a040;
   }
   return 0xffffffff; // vuoto
 }

@@ -23,7 +23,7 @@ test("ogni gioco regge migliaia di mosse a caso e finisce", () => {
     }
     console.log(name, "finite", ended, "record casuale", best);
     assert.ok(ended > 0, name + " non finisce mai");
-    assert.ok(best > 0, name + " non dà punti");
+    if (name !== "tetris") assert.ok(best > 0, name + " non dà punti"); // a caso il Tetris può non chiudere righe: i punti li verificano la prova qui sotto e bots.test.js
   }
 });
 
