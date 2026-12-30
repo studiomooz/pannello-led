@@ -39,6 +39,7 @@
   <button role="tab" data-tab="orologio">Orologio</button>
   <button role="tab" data-tab="meteo">Meteo</button>
   <button role="tab" data-tab="viaggio">Viaggio</button>
+  <button role="tab" data-tab="combina">Combina</button>
   <button role="tab" data-tab="giochi">Giochi</button>
   <button role="tab" data-tab="musica">Musica</button>
   <button role="tab" data-tab="salvati">Salvati</button>
@@ -199,6 +200,26 @@
       <label class="color">Colore <input type="color" name="color" value="#ffc000"></label>
     </form>
     <p class="hint" style="margin-top:14px">Dopo l'invio continua anche a pagina chiusa, ma il numero dei giorni cambia solo se lasci aperta questa scheda, oppure se lo invii di nuovo. Data e scritta restano su questo dispositivo.</p>
+  </section>
+
+  <section id="combina">
+    <form id="xf" onsubmit="return false">
+      <fieldset><legend>Che cosa alternare</legend>
+        <label class="check"><input type="checkbox" name="orologio" checked> Orologio</label>
+        <label class="check"><input type="checkbox" name="viaggio" checked> Conto alla rovescia del viaggio</label>
+        <label class="check"><input type="checkbox" name="meteo"> Meteo</label>
+        <label class="check"><input type="checkbox" name="lancette"> Orologio con le lancette</label>
+        <label class="check"><input type="checkbox" name="testo"> Scritta</label>
+      </fieldset>
+      <p id="xneed" class="hint" aria-live="polite"></p>
+      <label>Cambia ogni <select name="secs"><option value="5">5 secondi</option><option value="10" selected>10 secondi</option><option value="15">15 secondi</option><option value="30">30 secondi</option><option value="60">1 minuto</option></select></label>
+      <fieldset class="seg"><legend>Passaggio</legend>
+        <label><input type="radio" name="way" value="lato" checked><span>Scorre di lato</span></label>
+        <label><input type="radio" name="way" value="alto"><span>Scende dall'alto</span></label>
+        <label><input type="radio" name="way" value="netto"><span>Cambio netto</span></label>
+      </fieldset>
+    </form>
+    <p class="hint">Ogni contenuto appare come l'hai preparato nella sua scheda: stile e colore in Orologio, data e figura in Viaggio, frase in Testo. Le scritte che scorrono arrivano sempre fino in fondo. Lascia la pagina aperta, vicino al pannello.</p>
   </section>
 
   <section id="giochi">

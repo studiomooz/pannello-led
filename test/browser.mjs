@@ -164,6 +164,14 @@ await page.click("#hourtints [title=Verde]"); await lit([32, 255, 64]); await pa
 await page.click("#hourreset"); await page.check("[name=side][value=niente]", { force: true }); await page.waitForTimeout(2600); assert.equal(await clocks(), k + 2);
 await page.check("[name=style][value='0']", { force: true }); await page.waitForTimeout(500); await page.click("#hourtints [title=Blu]"); await lit([48, 80, 255]);
 await page.selectOption("#solohours", "1"); await page.click("#solosend"); await page.waitForFunction(() => /Caricato alle/.test(document.getElementById("solotext").textContent), null, { timeout: 40000 }); await page.click("#hourtints [title=Rosa]"); assert.match(await page.textContent("#solotext"), /premi di nuovo Carica/);
+// combinazioni: orologio e viaggio si alternano sul pannello scorrendo
+await tab("combina"); await page.check("#xf [name=orologio]"); await page.check("#xf [name=viaggio]"); await page.selectOption("#xf [name=secs]", "5"); assert.equal(await page.textContent("#xneed"), ""); await page.waitForTimeout(200); await page.evaluate(() => scrollTo(0, 0)); await shot("combina");
+await page.evaluate(() => { document.querySelector("#tripf [name=text]").value = ""; window.seen = []; new MutationObserver(() => { const t = document.getElementById("info").textContent; if (t !== window.seen.at(-1)?.[0]) window.seen.push([t, Date.now(), window.fake.files.length]); }).observe(document.getElementById("info"), { childList: true }); });
+await page.click("#send"); await page.waitForFunction(() => document.getElementById("info").textContent === "Viaggio", null, { timeout: 9000 }); await page.waitForTimeout(450); await shot("combina-scorre"); assert.equal(await page.textContent("#send"), "Ferma");
+await page.waitForFunction(() => window.seen.length > 3, null, { timeout: 20000 });
+{ const seen = await page.evaluate(() => window.seen.slice(-4).map((x) => x)); assert.deepEqual(seen.slice(1, 4).map((x) => x[0]), ["Viaggio", "Orologio", "Viaggio"].slice(0, 3)); assert.ok(seen[2][1] - seen[1][1] > 5000 && seen[2][1] - seen[1][1] < 7000, "durata " + JSON.stringify(seen)); assert.ok(seen[2][2] - seen[1][2] > 15, "scorrimento sul pannello"); }
+await page.uncheck("#xf [name=viaggio]"); assert.match(await page.textContent("#xneed"), /almeno due/); await page.click("#send"); assert.equal(await page.textContent("#send"), "Avvia"); n = await last(); await page.waitForTimeout(1500); assert.ok((await last()) - n <= 1, "ferma davvero");
+await page.uncheck("#xf [name=orologio]"); await page.click("#send"); assert.equal(await page.textContent("#send"), "Avvia"); await page.evaluate(() => scrollTo(0, 0));
 for (const w of [320, 390, 1280]) { await page.setViewportSize({ width: w, height: 800 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "scorrimento laterale a " + w); }
 await tab("testo"); await shot("computer");
 assert.deepEqual(errors, []);

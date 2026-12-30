@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { GAMES } from "../js/games.js";
 import { weatherAnimation, kind } from "../js/weather.js";
 import { daysTo, tripText } from "../js/trip.js";
+import { pick, holdFor, slide } from "../js/mix.js";
 import { soloClock } from "../js/solo.js";
 import { encodeGif, decodeGif } from "../js/codec.js";
 
@@ -77,4 +78,14 @@ test("orologio autonomo: ogni minuto al momento giusto e durata esatta", () => {
   let at = start;
   seen.forEach((m, i) => { const mid = new Date(at + delays[i] / 2); assert.equal(m, mid.getHours() * 60 + mid.getMinutes()); at += delays[i]; });
   assert.deepEqual(decodeGif(encodeGif(frames, delays, 64, 16)).delays, delays);
+});
+
+test("combinazioni: scorrimento, durata e fotogramma giusto", () => {
+  const a = new Uint32Array(1024).map((_, i) => 1000 + i), b = new Uint32Array(1024).map((_, i) => 5000 + i);
+  for (const way of ["lato", "alto"]) { assert.deepEqual(slide(a, b, 0, way), a); assert.deepEqual(slide(a, b, 1, way), b); }
+  const side = slide(a, b, 0.25, "lato"); assert.equal(side[0], a[16]); assert.equal(side[48], b[0]);
+  const top = slide(a, b, 0.25, "alto"); assert.equal(top[0], b[12 * 64]); assert.equal(top[4 * 64], a[0]);
+  const anim = { frames: ["x", "y"], delays: [300, 700] };
+  assert.deepEqual(pick(anim, 1299), { frame: "x", next: 1 }); assert.deepEqual(pick(anim, 300), { frame: "y", next: 700 });
+  assert.equal(holdFor(anim, 5400), 5000); assert.equal(holdFor(anim, 100), 1000); assert.equal(holdFor(undefined, 5000), 5000);
 });

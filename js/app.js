@@ -8,6 +8,7 @@ import { GAMES, digits } from "./games.js";
 import { tiny, tinyWidth } from "./font.js";
 import { drawClock, calendar, STYLES } from "./clock.js";
 import { tripAnimation, tripSide, tripText, daysTo } from "./trip.js";
+import { pick, holdFor, slide } from "./mix.js";
 import { soloClock } from "./solo.js";
 import { drawDial } from "./dial.js";
 import { here, findCity, forecast, describe, kind, icon, heat, weatherAnimation } from "./weather.js";
@@ -99,7 +100,7 @@ function open(name) {
     $(b.dataset.tab).hidden = !on;
     if (on) b.scrollIntoView({ block: "nearest", inline: "center" });
   }
-  $("keep").hidden = ["orologio", "giochi", "musica", "salvati", "pannello"].includes(name);
+  $("keep").hidden = ["orologio", "combina", "giochi", "musica", "salvati", "pannello"].includes(name);
   label();
   builders[name]?.();
   store("tab", name);
@@ -117,12 +118,13 @@ document.querySelector("nav").addEventListener("keydown", (e) => {
 /** Testo del pulsante principale, che cambia con la scheda e con ciò che sta girando. */
 function label() {
   $("send").textContent = tab === "giochi" ? (!game ? "Gioca" : game.demo ? "Ferma" : game.g.over ? "Rigioca" : game.paused ? "Riprendi" : "Pausa")
+    : tab === "combina" ? (mix ? "Ferma" : "Avvia")
     : tab === "musica" ? (music ? "Ferma" : "Avvia")
     : tab === "orologio" ? (!isWatch() ? (dial ? "Ferma" : "Mostra l'orologio") : watch.rung ? "Ferma" : watch.running ? "Pausa" : watch.passed ? "Riprendi" : "Avvia")
     : "Invia al pannello";
 }
 /** Ferma ciò che trasmette di continuo: musica, giochi, timer e cronometro. */
-function stopLive() { onPanel = ""; clearTimeout(followTimer); stopMusic(); stopGame(); stopDial(); if (watch.running) pauseWatch(); }
+function stopLive() { onPanel = ""; clearTimeout(followTimer); stopMusic(); stopGame(); stopDial(); stopMix(); if (watch.running) pauseWatch(); }
 
 // ---------------------------------------------------------------- trasmissione continua
 // Manda i fotogrammi al ritmo del pannello: se è occupato resta in attesa solo il più recente.
@@ -145,7 +147,7 @@ async function goLive() {
 }
 let lock = null;
 const awake = async (on) => { try { if (on) lock ??= await navigator.wakeLock?.request("screen"); else { await lock?.release(); lock = null; } } catch { lock = null; } };
-document.addEventListener("visibilitychange", () => { if (document.hidden) lock = null; else if (watch.running || game || dial) awake(true); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) lock = null; else if (watch.running || game || dial || mix) awake(true); });
 
 // ---------------------------------------------------------------- invio
 const gifOf = (c) => encodeGif(c.frames, c.delays, W, H);
@@ -165,6 +167,7 @@ async function exclusive(job, ok) {
   busy = false; $("send").disabled = $("rotate").disabled = $("solosend").disabled = false;
 }
 $("send").onclick = () => {
+  if (tab === "combina") return mix ? stopMix() : startMix();
   if (tab === "musica") return music ? stopMusic() : startMusic();
   if (tab === "giochi" && game?.demo) { stopGame(); return builders.giochi(); }
   if (tab === "giochi") return !game || game.g.over ? startGame() : pauseGame();
@@ -476,6 +479,7 @@ async function freshWeather() {
   try { weather = await forecast(place); weatherAt = Date.now(); weatherTry = 0; }
   catch (e) { log("meteo: " + e.message); if (!weather) toast(explain(e), true); }
   if (tab === "orologio" && oraMode() === "orologio") builders.orologio();
+  if (tab === "combina") builders.combina();
 }
 async function sendClock() {
   const o = clockOptions();
@@ -695,6 +699,71 @@ setInterval(() => {
   builders.viaggio();
   if (shown.title) exclusive(() => sendContent(shown));
 }, 30000);
+
+// ---------------------------------------------------------------- combinazioni
+let mix = null;
+fill($("xf"), (({ secs = "10", way = "lato" }) => ({ secs, way }))(read("combina", {})));
+for (const c of $("xf").querySelectorAll("[type=checkbox]")) c.checked = read("combina", { orologio: "on", viaggio: "on" })[c.name] === "on";
+/** Contenuti che si alternano: draw(data) per gli orologi, make() per le animazioni. missing spiega che cosa manca. */
+const VIEWS = {
+  orologio: { draw: (d) => canvasFrame((put) => drawClock(put, d, clockOptions(d))) },
+  viaggio: { make: () => tripAnimation(values($("tripf"))), missing: () => { const n = daysTo(values($("tripf")).date); return n === null ? "Per il viaggio scegli la data nella scheda Viaggio." : n < 0 ? "La data del viaggio è passata: cambiala nella scheda Viaggio." : ""; } },
+  meteo: { make: () => weatherAnimation(weather, $("wpages").checked), missing: () => (weather ? "" : place ? "Carico le previsioni…" : "Per il meteo scegli il luogo nella scheda Meteo.") },
+  lancette: { draw: (d) => canvasFrame((put) => drawDial(put, d, { text: $("dialtext").checked, seconds: $("dialsec").checked && !document.hidden })) },
+  testo: { make: () => { const s = values(tf); return textAnimation({ ...s, speed: +s.speed }); }, missing: () => { const s = values(tf); return (s.text + s.text2).trim() ? "" : "Scrivi la frase nella scheda Testo."; } },
+};
+const mixList = () => { const v = values($("xf")); return Object.keys(VIEWS).filter((k) => v[k] && !VIEWS[k].missing?.()); };
+/** Prepara un contenuto; at(t) restituisce il fotogramma a t millisecondi dal suo inizio e quanto manca al prossimo. */
+function mixView(name, ms) {
+  const view = VIEWS[name], a = view.make?.();
+  return { name, hold: holdFor(a, ms), at: a ? (t) => pick(a, t) : () => ({ frame: view.draw(new Date()), next: 1005 - (Date.now() % 1000) }) };
+}
+builders.combina = () => {
+  const v = values($("xf"));
+  store("combina", v);
+  if (v.meteo || (v.orologio && sideKind() === "meteo")) freshWeather();
+  const list = mixList(), need = Object.keys(VIEWS).filter((k) => v[k]).map((k) => VIEWS[k].missing?.()).filter(Boolean);
+  $("xneed").textContent = need.join(" ") || (list.length < 2 ? "Scegli almeno due contenuti da alternare." : "");
+  if (mix) return;
+  show({ frames: list.length ? list.map((k) => mixView(k, 1000).at(0).frame) : [blank()], delays: list.length ? list.map(() => 1500) : [1000], title: "" }, list.length > 1 ? "Anteprima veloce" : "");
+};
+$("xf").addEventListener("input", () => builders.combina());
+async function startMix() {
+  if (!mixList().length) return toast($("xneed").textContent, true);
+  const me = (mix = { retry: 0 });
+  label();
+  await goLive();
+  if (mix !== me) return;
+  const live = !muted, SLIDE = 900;
+  awake(true);
+  let cur = null, since = 0, from = null, sent = null;
+  const change = () => {
+    const list = mixList(), after = list[(list.indexOf(cur?.name) + 1) % list.length];
+    if (!after) return stopMix();
+    from = cur && after !== cur.name && values($("xf")).way !== "netto" && !document.hidden ? me.last : null;
+    cur = mixView(after, +values($("xf")).secs * 1000);
+    since = Date.now();
+  };
+  const loop = () => {
+    if (mix !== me) return;
+    if (weather || place) freshWeather();
+    if (!cur || Date.now() - since >= cur.hold + (from ? SLIDE : 0)) change();
+    if (mix !== me) return;
+    const t = Date.now() - since, sliding = from && t < SLIDE;
+    // durante il passaggio il contenuto nuovo resta fermo al suo inizio, poi parte
+    const now = cur.at(sliding ? 0 : t - (from ? SLIDE : 0)), f = sliding ? slide(from, now.frame, t / SLIDE, values($("xf")).way) : now.frame;
+    me.last = f;
+    show({ frames: [f], delays: [1000], title: "" }, { orologio: "Orologio", viaggio: "Viaggio", meteo: "Meteo", lancette: "Lancette", testo: "Scritta" }[cur.name]);
+    if (live) {
+      muted = false; // un errore passeggero non deve fermare la rotazione
+      if (!panel.connected) { sent = null; if (Date.now() > me.retry) { me.retry = Date.now() + 15000; panel.connect().catch((e) => log("combinazione: " + e.message)); } }
+      else if (!sent || f.some((c, i) => c !== sent[i])) { sent = f; stream(f); }
+    }
+    me.timer = setTimeout(loop, sliding ? 50 : Math.max(20, Math.min(now.next, cur.hold + (from ? SLIDE : 0) - t)));
+  };
+  loop();
+}
+function stopMix() { if (!mix) return; clearTimeout(mix.timer); mix = null; awake(false); label(); if (tab === "combina") builders.combina(); }
 
 // ---------------------------------------------------------------- giochi
 let game = null, chosen = "snake";
