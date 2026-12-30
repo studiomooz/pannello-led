@@ -7,6 +7,7 @@ import { GAMES, digits } from "./games.js";
 import { tiny, tinyWidth } from "./font.js";
 import { drawClock, calendar, STYLES } from "./clock.js";
 import { tripAnimation, tripSide, tripText, daysTo } from "./trip.js";
+import { soloClock } from "./solo.js";
 import { drawDial } from "./dial.js";
 import { here, findCity, forecast, describe, kind, icon, heat, weatherAnimation } from "./weather.js";
 
@@ -155,10 +156,10 @@ async function sendContent(content, slot = 0) {
 }
 async function exclusive(job, ok) {
   if (busy) return;
-  busy = true; $("send").disabled = $("rotate").disabled = true;
+  busy = true; $("send").disabled = $("rotate").disabled = $("solosend").disabled = true;
   stopLive();
   await attempt(job, ok);
-  busy = false; $("send").disabled = $("rotate").disabled = false;
+  busy = false; $("send").disabled = $("rotate").disabled = $("solosend").disabled = false;
 }
 $("send").onclick = () => {
   if (tab === "musica") return music ? stopMusic() : startMusic();
@@ -376,25 +377,26 @@ $("styles").innerHTML = STYLES.map(([name], n) => `<label><input type="radio" na
 }
 const sideKind = () => values($("cf")).side;
 /** Che cosa disegnare a destra dell'ora. Finché mancano i dati, l'orologio resta senza riquadro. */
-function clockSide() {
-  const kindOf = sideKind(), now = new Date(), s = now.getSeconds();
+function clockSide(now = new Date()) {
+  const kindOf = sideKind(), s = now.getSeconds();
   if (kindOf === "calendario") return (put) => calendar(put, now, 47);
   if (kindOf === "meteo" && weather) return (put) => {
     if (s % 10 < 6) return icon((x, y, c) => put(x + 48, y, c), kind(weather.code), weather.night, s);
     const t = weather.temp + "°", w = [...t].reduce((n, c) => n + (c === "°" || c === "-" ? 5 : 6), -1); // si alterna con la temperatura
     digits(put, t, 47 + Math.max(0, Math.floor((17 - w) / 2)), 4, heat(weather.temp));
   };
-  const days = daysTo(values($("tripf")).date);
+  const days = daysTo(values($("tripf")).date, now);
   if (kindOf === "viaggio" && days >= 0 && days !== null) return (put) => tripSide(put, days, s % 2);
   return null;
 }
-const clockOptions = () => { const v = values($("cf")); return { style: +v.style, h24: !!v.h24, side: clockSide() }; };
+const clockOptions = (d) => { const v = values($("cf")); return { style: +v.style, h24: !!v.h24, side: clockSide(d) }; };
 /** Il pannello conosce da solo gli stili 1-8, ma senza riquadri accanto: in quel caso disegna la pagina. */
 const native = () => oraMode() === "orologio" && +values($("cf")).style > 0 && sideKind() === "niente";
 builders.orologio = () => {
   const mode = oraMode();
   for (const m of ["orologio", "lancette", "timer", "cronometro"]) $("ora-" + m).hidden = m !== mode;
   $("watch").hidden = !isWatch();
+  $("solo").hidden = isWatch() || native();
   label();
   if (mode === "lancette") return showDial();
   if (isWatch()) return drawWatch();
@@ -402,7 +404,7 @@ builders.orologio = () => {
   document.querySelectorAll("#styles canvas").forEach((c, style) => thumb(c, canvasFrame((put) => drawClock(put, new Date(), { ...o, style }))));
   $("clockhint").textContent = native()
     ? "Questo orologio è dentro il pannello e va avanti anche a pagina chiusa. L'anteprima è indicativa. Se il pannello resta senza corrente, invialo di nuovo per rimettere l'ora."
-    : "Questo orologio lo disegna la pagina: lasciala aperta e vicina al pannello. Se vuoi che vada avanti da solo, scegli uno stile con la figura e Niente accanto all'ora.";
+    : "Questo orologio lo disegna la pagina: lasciala aperta e vicina al pannello. Se vuoi che vada avanti da solo, scegli uno stile con la figura e Niente accanto all'ora, oppure usa Continua a telefono spento, in fondo.";
   sideNeeds();
   showDial();
 };
@@ -447,10 +449,11 @@ async function sendClock() {
 
 // Lancette e calendario: il pannello non li ha, quindi li disegna la pagina e li manda quando cambiano.
 let dial = null;
+const clockFrame = (d, seconds) => canvasFrame((put) => (oraMode() === "orologio" ? drawClock(put, d, clockOptions(d)) : drawDial(put, d, { text: $("dialtext").checked, seconds })));
 function showDial() {
   // con la scheda nascosta il browser rallenta: tolgo i secondi, che andrebbero a scatti
   if (oraMode() === "orologio" && sideKind() === "meteo") freshWeather();
-  const f = canvasFrame((put) => oraMode() === "orologio" ? drawClock(put, new Date(), clockOptions()) : drawDial(put, new Date(), { text: $("dialtext").checked, seconds: $("dialsec").checked && !document.hidden }));
+  const f = clockFrame(new Date(), $("dialsec").checked && !document.hidden);
   show({ frames: [f], delays: [1000], title: "Orologio" }, native() ? "Anteprima indicativa" : new Date().toTimeString().slice(0, oraMode() === "orologio" ? 5 : 8));
   return f;
 }
@@ -475,6 +478,37 @@ async function startDial() {
 }
 function stopDial() { if (!dial) return; clearTimeout(dial.timer); dial = null; awake(false); label(); }
 $("dialtext").onchange = $("dialsec").onchange = showDial;
+
+// Orologio caricato in anticipo. Parte quando arriva l'ultimo blocco: lo trattengo fino all'istante previsto.
+$("solosend").onclick = () => exclusive(async () => {
+  const hours = +$("solohours").value, clockTime = (t) => new Date(t).toTimeString().slice(0, 5);
+  await panel.connect();
+  $("progress").value = 0; $("progress").hidden = false;
+  try {
+    for (let turn = 0; ; turn++) {
+      const rate = read("velocita", 4); // byte al millisecondo misurati nell'ultimo invio
+      const make = (at) => uniqueTail(encodeGif(...Object.values(soloClock((d) => clockFrame(d, false), at, hours)), W, H));
+      $("solotext").textContent = "Preparo l'orologio…";
+      await new Promise((r) => setTimeout(r, 30));
+      const size = make(Date.now()).length;
+      const start = Date.now() + size / rate + 4000;
+      const messages = P.fileMessages(make(start));
+      $("solotext").textContent = `Invio ${Math.round(size / 1024)} KB: tieni aperta la pagina ancora un momento.`;
+      const tail = messages.at(-1).length / rate, t0 = Date.now();
+      let held = 0;
+      await panel.upload(messages, (v) => { $("progress").value = v; }, async (i) => {
+        const wait = i === messages.length - 1 ? start - tail - Date.now() : 0;
+        if (wait > 0) { held = Math.min(wait, 30000); await new Promise((r) => setTimeout(r, held)); }
+      });
+      const late = Date.now() - start;
+      store("velocita", Math.max(0.3, Math.min(20, size / Math.max(1, Date.now() - t0 - held))));
+      log(`orologio autonomo: ${size} byte, scarto ${late} ms`);
+      if (Math.abs(late) < 4000) { const until = start + hours * 3600000; $("solotext").textContent = `Caricato alle ${clockTime(start)}. Ora puoi bloccare il telefono. Dura fino alle ${clockTime(until)}${hours === 24 ? " di domani" : ""}, poi va inviato di nuovo.`; return; }
+      if (turn) throw new Error("L'invio è stato più lento del previsto e l'ora sarebbe sbagliata: riprova più vicino al pannello");
+    }
+  } catch (e) { $("solotext").textContent = "Non caricato."; throw e; }
+  finally { $("progress").hidden = true; }
+}, "Orologio caricato");
 
 // Timer e cronometro: conta l'orologio del dispositivo, quindi restano giusti anche se la pagina rallenta.
 const watch = { running: false, passed: 0, since: 0, laps: [], timer: 0, rung: false, last: "" };

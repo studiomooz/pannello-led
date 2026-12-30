@@ -147,6 +147,12 @@
       <label class="check"><input type="checkbox" id="dialsec" checked> Mostra i secondi</label>
       <p class="hint">Le lancette le disegna questa pagina: lasciala aperta e vicina al pannello. Se la chiudi, il pannello resta fermo sull'ultima ora.</p>
     </div>
+    <div id="solo">
+      <h2>Continua a telefono spento <small>in prova</small></h2>
+      <p class="hint">Carica nel pannello le prossime ore tutte insieme, senza secondi. Poi puoi bloccare il telefono. Comincia da 1 ora e controlla che l'orario resti giusto.</p>
+      <div class="row"><select id="solohours" aria-label="Durata"><option value="1">1 ora</option><option value="12">12 ore</option><option value="24">24 ore</option></select><button id="solosend">Carica nel pannello</button></div>
+      <p id="solotext" aria-live="polite"></p>
+    </div>
     <div id="ora-timer">
       <div class="row"><label>Minuti <input type="number" id="tmin" min="0" max="99" value="5" inputmode="numeric"></label><label>Secondi <input type="number" id="tsec" min="0" max="59" value="0" inputmode="numeric"></label></div>
       <div class="row" id="presets"></div>

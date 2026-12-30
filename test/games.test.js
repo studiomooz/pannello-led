@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { GAMES } from "../js/games.js";
 import { weatherAnimation, kind } from "../js/weather.js";
 import { daysTo, tripText } from "../js/trip.js";
-import { encodeGif } from "../js/codec.js";
+import { soloClock } from "../js/solo.js";
+import { encodeGif, decodeGif } from "../js/codec.js";
 
 test("ogni gioco regge migliaia di mosse a caso e finisce", () => {
   const all = ["up", "down", "left", "right", "fire"];
@@ -66,4 +67,14 @@ test("viaggio: giorni contati giusti anche col cambio dell'ora", () => {
   assert.equal(daysTo("2027-03-19", now), -1);
   assert.equal(daysTo("", now), null);
   assert.deepEqual([null, 0, 1, 2].map(tripText), ["Scegli la data di partenza", "Si parte oggi!", "Manca 1 giorno", "Mancano 2 giorni"]);
+});
+
+test("orologio autonomo: ogni minuto al momento giusto e durata esatta", () => {
+  const start = new Date(2026, 11, 30, 23, 30, 42, 500).getTime(), seen = [];
+  const { frames, delays } = soloClock((d) => { seen.push(d.getHours() * 60 + d.getMinutes()); return new Uint32Array(1024).fill(d.getMinutes()); }, start, 1);
+  assert.equal(delays.reduce((a, b) => a + b), 3600000);
+  assert.equal(delays[0], 17500);
+  let at = start;
+  seen.forEach((m, i) => { const mid = new Date(at + delays[i] / 2); assert.equal(m, mid.getHours() * 60 + mid.getMinutes()); at += delays[i]; });
+  assert.deepEqual(decodeGif(encodeGif(frames, delays, 64, 16)).delays, delays);
 });

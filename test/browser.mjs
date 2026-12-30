@@ -40,7 +40,7 @@ await page.addInitScript(() => {
       if (m[4] === 0) file = { type: m[2], total: u32(5), crc: u32(9), slot: m[14], data: [] };
       file.data.push(...m.slice(15));
       const done = file.data.length === file.total;
-      if (done) { fake.files.push(file); }
+      if (done) { file.at = Date.now(); fake.files.push(file); }
       reply(5, 0, m[2], 0, done ? 3 : 1);
     } else {
       fake.cmds.push(m);
@@ -139,6 +139,12 @@ await tab("orologio"); await page.check("[name=ora][value=lancette]", { force: t
 { const c = await page.evaluate(() => window.fake.connects); await page.click("#bye"); assert.equal(await page.isVisible("#bye"), false); await page.waitForTimeout(2500); assert.equal(await page.evaluate(() => window.fake.connects), c, "resta scollegato"); }
 await tab("animazioni"); await page.evaluate(() => { window.fake.drop = 1; }); await page.click("#connect"); await page.waitForSelector("#bye:not([hidden])");
 { const c = await page.evaluate(() => window.fake.connects); await page.click("#send"); await page.waitForTimeout(300); await page.click("#bye"); await idle(); await page.waitForTimeout(1000); assert.equal(await page.evaluate(() => window.fake.connects), c, "invio interrotto senza riprovare"); }
+// orologio autonomo: l'ultimo blocco deve arrivare all'istante per cui è stata calcolata la GIF
+await tab("orologio"); await page.check("[name=ora][value=orologio]", { force: true }); await page.check("[name=side][value=calendario]", { force: true }); await page.click("#solosend");
+await page.waitForFunction(() => /Caricato alle|Non caricato/.test(document.getElementById("solotext").textContent), null, { timeout: 40000 });
+assert.match(await page.textContent("#solotext"), /^Caricato alle/); await page.locator("#solotext").scrollIntoViewIfNeeded(); await shot("autonomo");
+{ const r = await page.evaluate(async () => { const { decodeGif } = await import("/js/codec.js"); const f = window.fake.files.at(-1), g = decodeGif(Uint8Array.from(f.data)); return { left: g.delays[0], n: g.frames.length, end: 60000 - (f.at % 60000) }; });
+  assert.ok(r.n >= 60); const off = Math.abs(r.left - r.end); assert.ok(Math.min(off, 60000 - off) < 4000, JSON.stringify(r)); }
 for (const w of [320, 390, 1280]) { await page.setViewportSize({ width: w, height: 800 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "scorrimento laterale a " + w); }
 await tab("testo"); await shot("computer");
 assert.deepEqual(errors, []);

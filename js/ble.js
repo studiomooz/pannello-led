@@ -147,12 +147,12 @@ export class Panel extends EventTarget {
     });
   }
 
-  /** Spedisce un file già diviso in messaggi, aspettando la conferma di ognuno. */
-  upload(messages, progress = () => {}) {
+  /** Spedisce un file già diviso in messaggi, aspettando la conferma di ognuno. before(i) può ritardare il blocco i. */
+  upload(messages, progress = () => {}, before = async () => {}) {
     return this.#serial(async () => {
       await this.connect();
       try {
-        await this.#upload(messages, progress);
+        await this.#upload(messages, progress, before);
       } catch (e) {
         if (this.#safe || this.#left || !this.device) throw e;
         // Un pacchetto perso lascia il pannello a metà: ricomincio da capo in modo sicuro.
@@ -161,14 +161,15 @@ export class Panel extends EventTarget {
         this.close();
         await sleep(600);
         await this.connect();
-        await this.#upload(messages, progress);
+        await this.#upload(messages, progress, before);
       }
     });
   }
 
-  async #upload(messages, progress) {
+  async #upload(messages, progress, before) {
     let last = null;
     for (let i = 0; i < messages.length; i++) {
+      await before(i);
       this.#inbox = [];
       this.#log(`→ blocco ${i + 1}/${messages.length}, ${messages[i].length} byte`);
       await this.#put(messages[i]);
