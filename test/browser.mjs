@@ -151,6 +151,10 @@ await page.waitForFunction(() => /Caricato alle|Non caricato/.test(document.getE
 assert.match(await page.textContent("#solotext"), /^Caricato alle/); await page.locator("#solotext").scrollIntoViewIfNeeded(); await shot("autonomo");
 { const r = await page.evaluate(async () => { const { decodeGif } = await import("/js/codec.js"); const f = window.fake.files.at(-1), g = decodeGif(Uint8Array.from(f.data)); return { left: g.delays[0], n: g.frames.length, end: 60000 - (f.at % 60000) }; });
   assert.ok(r.n >= 60); const off = Math.abs(r.left - r.end); assert.ok(Math.min(off, 60000 - off) < 4000, JSON.stringify(r)); }
+await page.evaluate(() => scrollTo(0, 0)); await page.check("[name=side][value=niente]", { force: true }); await page.check("[name=style][value='0']", { force: true }); await page.fill("#hourcolor", "#ff00c0"); await page.selectOption("#solohours", "24"); await page.waitForTimeout(100);
+await page.evaluate(() => scrollTo(0, 0)); await shot("colore"); await page.click("#solosend"); await page.waitForFunction(() => /Dopo 24 ore ricomincia/.test(document.getElementById("solotext").textContent), null, { timeout: 60000 });
+assert.ok(await page.evaluate(async () => { const { decodeGif } = await import("/js/codec.js"); const f = decodeGif(Uint8Array.from(window.fake.files.at(-1).data)).frames[0]; for (let i = 0; i < f.length; i += 4) if (f[i] === 255 && f[i + 1] === 0 && f[i + 2] === 192) return true; }), "colore scelto");
+await page.check("[name=style][value='2']", { force: true }); assert.equal(await page.isVisible("#solo"), false); await page.evaluate(() => scrollTo(0, 0)); await page.fill("#hourcolor", "#00ff00"); assert.ok(await page.isVisible("#solo")); await page.click("#hourreset"); assert.equal(await page.isVisible("#solo"), false);
 for (const w of [320, 390, 1280]) { await page.setViewportSize({ width: w, height: 800 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "scorrimento laterale a " + w); }
 await tab("testo"); await shot("computer");
 assert.deepEqual(errors, []);

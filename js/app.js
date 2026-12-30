@@ -391,9 +391,11 @@ function clockSide(now = new Date()) {
   if (kindOf === "viaggio" && days >= 0 && days !== null) return (put) => tripSide(put, days, s % 2);
   return null;
 }
-const clockOptions = (d) => { const v = values($("cf")); return { style: +v.style, h24: !!v.h24, side: clockSide(d) }; };
-/** Il pannello conosce da solo gli stili 1-8, ma senza riquadri accanto: in quel caso disegna la pagina. */
-const native = () => oraMode() === "orologio" && +values($("cf")).style > 0 && sideKind() === "niente";
+let hourColors = read("coloriora", {}); // colore scelto per ogni stile, se diverso dall'originale
+const hourColor = (style) => (hourColors[style] ? hexToInt(hourColors[style]) : STYLES[style][1]);
+const clockOptions = (d) => { const v = values($("cf")); return { style: +v.style, h24: !!v.h24, side: clockSide(d), color: hourColor(+v.style) }; };
+/** Il pannello conosce da solo gli stili 1-8, ma senza riquadri accanto e solo con i suoi colori: altrimenti disegna la pagina. */
+const native = () => oraMode() === "orologio" && +values($("cf")).style > 0 && sideKind() === "niente" && !hourColors[values($("cf")).style];
 builders.orologio = () => {
   const mode = oraMode();
   for (const m of ["orologio", "lancette", "timer", "cronometro"]) $("ora-" + m).hidden = m !== mode;
@@ -403,13 +405,17 @@ builders.orologio = () => {
   if (mode === "lancette") return showDial();
   if (isWatch()) return drawWatch();
   const o = clockOptions();
-  document.querySelectorAll("#styles canvas").forEach((c, style) => thumb(c, canvasFrame((put) => drawClock(put, new Date(), { ...o, style }))));
+  document.querySelectorAll("#styles canvas").forEach((c, style) => thumb(c, canvasFrame((put) => drawClock(put, new Date(), { ...o, style, color: hourColor(style) }))));
   $("clockhint").textContent = native()
     ? "Questo orologio è dentro il pannello e va avanti anche a pagina chiusa. L'anteprima è indicativa. Se il pannello resta senza corrente, invialo di nuovo per rimettere l'ora."
-    : "Questo orologio lo disegna la pagina: lasciala aperta e vicina al pannello. Se vuoi che vada avanti da solo, scegli uno stile con la figura e Niente accanto all'ora, oppure usa Continua a telefono spento, in fondo.";
+    : "Questo orologio lo disegna la pagina: lasciala aperta e vicina al pannello. Se vuoi che vada avanti da solo, usa Continua a telefono spento, in fondo, oppure uno stile con la figura, con il colore originale e Niente accanto all'ora.";
+  $("hourcolor").value = intToHex(hourColor(o.style));
+  $("hourreset").hidden = !hourColors[o.style];
   sideNeeds();
   showDial();
 };
+$("hourcolor").oninput = () => { hourColors[values($("cf")).style] = $("hourcolor").value; store("coloriora", hourColors); };
+$("hourreset").onclick = () => { delete hourColors[values($("cf")).style]; store("coloriora", hourColors); if (native()) stopDial(); builders.orologio(); };
 $("cf").addEventListener("input", () => {
   const v = values($("cf"));
   store("orologio", { style: v.style, h24: !!v.h24, side: v.side });
@@ -505,7 +511,11 @@ $("solosend").onclick = () => exclusive(async () => {
       const late = Date.now() - start;
       store("velocita", Math.max(0.3, Math.min(20, size / Math.max(1, Date.now() - t0 - held))));
       log(`orologio autonomo: ${size} byte, scarto ${late} ms`);
-      if (Math.abs(late) < 4000) { const until = start + hours * 3600000; $("solotext").textContent = `Caricato alle ${clockTime(start)}. Ora puoi bloccare il telefono. Dura fino alle ${clockTime(until)}${hours === 24 ? " di domani" : ""}, poi va inviato di nuovo.`; return; }
+      if (Math.abs(late) < 4000) { const until = start + hours * 3600000;
+        // senza data, a fine giro l'ora torna uguale: può ricominciare da capo all'infinito
+        const forever = oraMode() === "lancette" ? !$("dialtext").checked && hours >= 12 : sideKind() === "niente" && (hours === 24 || (hours === 12 && !clockOptions().h24));
+        if (forever) { $("solotext").textContent = `Caricato alle ${clockTime(start)}. Ora puoi bloccare il telefono. Dopo ${hours} ore ricomincia da solo con l'ora giusta.`; return; }
+        $("solotext").textContent = `Caricato alle ${clockTime(start)}. Ora puoi bloccare il telefono. Dura fino alle ${clockTime(until)}${hours === 24 ? " di domani" : ""}, poi va inviato di nuovo.`; return; }
       if (turn) throw new Error("L'invio è stato più lento del previsto e l'ora sarebbe sbagliata: riprova più vicino al pannello");
     }
   } catch (e) { $("solotext").textContent = "Non caricato."; throw e; }

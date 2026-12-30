@@ -52,8 +52,8 @@ const ART = {
 export const STYLES = [["Semplice", 0xffa000], ["Omino", 0x00ff60], ["Clessidra", 0xe89000], ["Rana", 0x00ffc0], ["Sveglia", 0xff2040], ["Dinosauro", 0x10d010], ["Amici", 0x00a0ff], ["Cornice", 0x2868ff], ["Quadrante", 0xffffff]];
 
 /** style 0-8. side(put) disegna il riquadro a destra, da x = 47: se c'è, l'ora si stringe. */
-export function drawClock(put, d, { style = 0, h24 = true, side = null } = {}) {
-  const text = two(h24 ? d.getHours() : d.getHours() % 12 || 12) + ":" + two(d.getMinutes()), c = STYLES[style][1];
+export function drawClock(put, d, { style = 0, h24 = true, side = null, color = STYLES[style][1] } = {}) {
+  const text = two(h24 ? d.getHours() : d.getHours() % 12 || 12) + ":" + two(d.getMinutes()), c = color;
   const right = side ? 46 : 64;
   if (style === 7) {
     const edge = (x, y) => put(x, y, (x + y) % 2 ? hsv(((x + y) >> 2) / 12) : 0);
