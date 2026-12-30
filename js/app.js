@@ -3,6 +3,7 @@ import { Panel, supported } from "./ble.js";
 import { encodeGif, encodePng, decodeGif, uniqueTail } from "./codec.js";
 import { textAnimation, imageFrame, hexToInt, intToHex, blank, canvasFrame, rgb } from "./render.js";
 import { ANIMATIONS } from "./animations.js";
+import { BOTS } from "./bots.js";
 import { GAMES, digits } from "./games.js";
 import { tiny, tinyWidth } from "./font.js";
 import { drawClock, calendar, STYLES } from "./clock.js";
@@ -114,7 +115,7 @@ document.querySelector("nav").addEventListener("keydown", (e) => {
 
 /** Testo del pulsante principale, che cambia con la scheda e con ciò che sta girando. */
 function label() {
-  $("send").textContent = tab === "giochi" ? (!game ? "Gioca" : game.g.over ? "Rigioca" : game.paused ? "Riprendi" : "Pausa")
+  $("send").textContent = tab === "giochi" ? (!game ? "Gioca" : game.demo ? "Ferma" : game.g.over ? "Rigioca" : game.paused ? "Riprendi" : "Pausa")
     : tab === "musica" ? (music ? "Ferma" : "Avvia")
     : tab === "orologio" ? (!isWatch() ? (dial ? "Ferma" : "Mostra l'orologio") : watch.rung ? "Ferma" : watch.running ? "Pausa" : watch.passed ? "Riprendi" : "Avvia")
     : "Invia al pannello";
@@ -163,6 +164,7 @@ async function exclusive(job, ok) {
 }
 $("send").onclick = () => {
   if (tab === "musica") return music ? stopMusic() : startMusic();
+  if (tab === "giochi" && game?.demo) { stopGame(); return builders.giochi(); }
   if (tab === "giochi") return !game || game.g.over ? startGame() : pauseGame();
   if (tab === "orologio" && !isWatch() && !native()) return dial ? stopDial() : startDial();
   if (tab === "orologio" && isWatch()) return watch.running ? pauseWatch() : startWatch();
@@ -670,11 +672,13 @@ builders.giochi = () => {
   $("ghelp").textContent = GAMES[chosen].help;
   show({ frames: [gameFrame(new GAMES[chosen]())], delays: [1000], title: "" }, "Record " + record());
 };
-async function startGame() {
+/** demo = true: gioca il computer, senza toccare i record, e alla fine ricomincia. */
+async function startGame(demo = false) {
+  const linked = game?.demo && !muted; // passando da una partita all'altra il collegamento c'è già
   stopGame();
-  const me = (game = { g: new GAMES[chosen](), paused: false });
+  const me = (game = { g: new GAMES[chosen](), paused: false, demo, end: Date.now() + 45000 });
   document.activeElement?.blur();
-  await goLive();
+  if (!linked) await goLive();
   if (game !== me) return;
   keys.tap = [];
   awake(true); label();
@@ -682,17 +686,28 @@ async function startGame() {
     if (game !== me) return;
     const { g } = me;
     if (!me.paused) {
-      g.step(keys);
+      g.step(demo ? BOTS[chosen](g) : keys);
       keys.tap = [];
       const f = gameFrame(g);
-      show({ frames: [f], delays: [1000], title: "" }, `Punti ${g.score}, record ${Math.max(record(), g.score)}`);
+      show({ frames: [f], delays: [1000], title: "" }, demo ? `Demo: ${GAMES[chosen].title}, punti ${g.score}` : `Punti ${g.score}, record ${Math.max(record(), g.score)}`);
       stream(f);
+      if (demo && (g.over || ($("demoall").checked && Date.now() > me.end))) { me.timer = setTimeout(nextDemo, 1200); return; }
       if (g.over) return endGame(g);
     }
     me.timer = setTimeout(loop, g.ms);
   };
   loop();
 }
+function nextDemo() {
+  if ($("demoall").checked) { const ids = Object.keys(GAMES); pickGame(ids[(ids.indexOf(chosen) + 1) % ids.length]); }
+  startGame(true);
+}
+function pickGame(id) {
+  chosen = id;
+  document.querySelector(`[name=game][value=${id}]`).checked = true;
+  $("ghelp").textContent = GAMES[id].help;
+}
+$("demo").onclick = () => startGame(true);
 function endGame(g) {
   const best = g.score > record();
   if (best) store("record", { ...read("record", {}), [chosen]: g.score });
@@ -702,8 +717,9 @@ function endGame(g) {
 }
 function pauseGame() { game.paused = !game.paused; keys.tap = []; label(); }
 function stopGame() { if (!game) return; clearTimeout(game.timer); game = null; awake(false); label(); }
-document.addEventListener("visibilitychange", () => { if (document.hidden && game && !game.g.over && !game.paused) pauseGame(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && game && !game.demo && !game.g.over && !game.paused) pauseGame(); });
 function press(k, on) {
+  if (on && game?.demo) { startGame(); return; } // chi tocca un comando prende il posto della demo
   if (on && !keys[k]) keys.tap.push(k);
   keys[k] = on;
   document.querySelector(`[data-key=${k}]`).classList.toggle("down", on);

@@ -122,6 +122,12 @@ for (const g of ["snake", "tetris", "pong", "breakout", "invasori", "dino"]) {
   for (let i = 0; i < 8; i++) { await page.keyboard.press(["ArrowUp", "Space", "ArrowDown"][i % 3], { delay: 90 }); await page.waitForTimeout(100); }
   await shot("gioco-" + g); assert.ok((await last()) - n > 5, g);
 }
+await page.evaluate(() => scrollTo(0, 0)); await page.check("[name=game][value=snake]", { force: true }); n = await last(); const rec = await page.evaluate(() => localStorage.record);
+await page.click("#demo"); await page.waitForTimeout(2500); await page.evaluate(() => scrollTo(0, 0)); await shot("demo"); assert.match(await page.textContent("#info"), /^Demo: Snake/); assert.equal(await page.textContent("#send"), "Ferma"); assert.ok((await last()) - n > 8, "demo sul pannello");
+await page.evaluate(() => { window.realNow = Date.now; const n = Date.now; Date.now = () => n() + 50000; }); await page.waitForFunction(() => /Demo: Tetris/.test(document.getElementById("info").textContent), null, { timeout: 5000 }); await page.evaluate(() => { Date.now = window.realNow; });
+assert.equal(await page.evaluate(() => localStorage.record), rec, "la demo non tocca i record");
+await page.keyboard.press("ArrowUp"); await page.waitForTimeout(400); assert.equal(await page.textContent("#send"), "Pausa"); assert.match(await page.textContent("#info"), /^Punti 0/);
+await page.click("#demo"); await page.waitForTimeout(400); await page.click("#send"); assert.equal(await page.textContent("#send"), "Gioca");
 await page.dispatchEvent("[data-key=up]", "pointerdown", { pointerId: 1 }).catch(() => {});
 errors.splice(0, errors.length, ...errors.filter((e) => !e.includes("setPointerCapture")));
 assert.ok((await files()).every((x) => x.ok), "CRC di tutti i file");
