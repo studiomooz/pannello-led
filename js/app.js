@@ -16,6 +16,7 @@ const { W, H } = P;
 const $ = (id) => document.getElementById(id);
 const panel = new Panel();
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+let followTimer, onPanel = ""; // orologio che va avanti da solo sul pannello: "interno", "solo" (caricato da qui) o niente
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
 // ---------------------------------------------------------------- messaggi
@@ -121,7 +122,7 @@ function label() {
     : "Invia al pannello";
 }
 /** Ferma ciò che trasmette di continuo: musica, giochi, timer e cronometro. */
-function stopLive() { stopMusic(); stopGame(); stopDial(); if (watch.running) pauseWatch(); }
+function stopLive() { onPanel = ""; clearTimeout(followTimer); stopMusic(); stopGame(); stopDial(); if (watch.running) pauseWatch(); }
 
 // ---------------------------------------------------------------- trasmissione continua
 // Manda i fotogrammi al ritmo del pannello: se è occupato resta in attesa solo il più recente.
@@ -137,6 +138,7 @@ async function stream(frame) {
 }
 /** Prova a collegarsi; senza pannello si continua nella sola anteprima. */
 async function goLive() {
+  onPanel = "";
   muted = true;
   if (!supported()) return;
   muted = !(await attempt(() => panel.connect()));
@@ -414,13 +416,39 @@ builders.orologio = () => {
   sideNeeds();
   showDial();
 };
-$("hourcolor").oninput = () => { hourColors[values($("cf")).style] = $("hourcolor").value; store("coloriora", hourColors); };
-$("hourreset").onclick = () => { delete hourColors[values($("cf")).style]; store("coloriora", hourColors); if (native()) stopDial(); builders.orologio(); };
+const setHourColor = (c) => { hourColors[values($("cf")).style] = c; store("coloriora", hourColors); };
+$("hourcolor").oninput = () => setHourColor($("hourcolor").value);
+$("hourcolor").onchange = () => { setHourColor($("hourcolor").value); clockChanged(); }; // alcuni browser avvisano solo alla fine
+$("hourreset").onclick = () => { delete hourColors[values($("cf")).style]; store("coloriora", hourColors); clockChanged(); };
+$("hourtints").append(...[["Bianco", "#ffffff"], ["Rosso", "#ff2020"], ["Arancione", "#ff8000"], ["Giallo", "#ffe000"], ["Verde", "#20ff40"], ["Azzurro", "#00c8ff"], ["Blu", "#3050ff"], ["Viola", "#a040ff"], ["Rosa", "#ff40a0"]].map(([name, c]) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.style.background = c; b.title = name; b.setAttribute("aria-label", name);
+  b.onclick = () => { setHourColor(c); clockChanged(); };
+  return b;
+}));
+/** Dopo una modifica il pannello segue l'anteprima, se sta già mostrando l'orologio. */
+function clockChanged() {
+  builders.orologio();
+  clearTimeout(followTimer);
+  if (onPanel === "solo") {
+    $("solotext").textContent = "Hai cambiato l'orologio: premi di nuovo Carica nel pannello per vederlo.";
+    return toast("Per vederlo sul pannello premi di nuovo Carica nel pannello, in fondo");
+  }
+  if (dial && native()) { stopDial(); if (panel.connected) onPanel = "interno"; }
+  if (onPanel === "interno" && panel.connected) followTimer = setTimeout(follow, 300);
+}
+function follow() {
+  if (busy) { followTimer = setTimeout(follow, 300); return; }
+  if (tab !== "orologio" || oraMode() !== "orologio") return;
+  if (dial || onPanel !== "interno" || !panel.connected) return;
+  if (native()) return exclusive(sendClock);
+  startDial();
+  toast("Ora l'orologio lo disegna la pagina. Per farlo andare da solo usa Continua a telefono spento, in fondo");
+}
 $("cf").addEventListener("input", () => {
   const v = values($("cf"));
   store("orologio", { style: v.style, h24: !!v.h24, side: v.side });
-  if (native()) stopDial();
-  builders.orologio();
+  clockChanged();
 });
 /** Se per il riquadro scelto manca qualcosa, lo dice e offre il pulsante per rimediare. */
 function sideNeeds() {
@@ -453,6 +481,7 @@ async function sendClock() {
   const o = clockOptions();
   await panel.command(P.hello());
   await panel.command(P.clock(o.style, o.h24, false));
+  onPanel = "interno";
 }
 
 // Lancette e calendario: il pannello non li ha, quindi li disegna la pagina e li manda quando cambiano.
@@ -511,7 +540,7 @@ $("solosend").onclick = () => exclusive(async () => {
       const late = Date.now() - start;
       store("velocita", Math.max(0.3, Math.min(20, size / Math.max(1, Date.now() - t0 - held))));
       log(`orologio autonomo: ${size} byte, scarto ${late} ms`);
-      if (Math.abs(late) < 4000) { const until = start + hours * 3600000;
+      if (Math.abs(late) < 4000) { onPanel = "solo"; const until = start + hours * 3600000;
         // senza data, a fine giro l'ora torna uguale: può ricominciare da capo all'infinito
         const forever = oraMode() === "lancette" ? !$("dialtext").checked && hours >= 12 : sideKind() === "niente" && (hours === 24 || (hours === 12 && !clockOptions().h24));
         if (forever) { $("solotext").textContent = `Caricato alle ${clockTime(start)}. Ora puoi bloccare il telefono. Dopo ${hours} ore ricomincia da solo con l'ora giusta.`; return; }

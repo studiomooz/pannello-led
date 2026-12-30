@@ -107,3 +107,5 @@ details { margin-top: 20px; }
 summary { cursor: pointer; padding: 10px 0; }
 pre { max-height: 260px; overflow: auto; margin: 0 0 10px; padding: 10px; background: #0c0d10; border-radius: 6px; font-size: .75rem; white-space: pre-wrap; }
 @media (prefers-reduced-motion: reduce) { .link i { animation: none !important; } }
+.tints { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.tints button { width: 44px; min-height: 44px; padding: 0; }
